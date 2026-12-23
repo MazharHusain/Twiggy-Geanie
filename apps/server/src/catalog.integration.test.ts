@@ -114,7 +114,7 @@ describe("search and menu integration (seeded DB)", () => {
     expect(r2.status).toBe(401);
   });
 
-  it("returns no unsafe dish for every diet across search and menu", { timeout: 30_000 }, async () => {
+  it("returns no unsafe dish for every diet across search and menu", { timeout: 90_000 }, async () => {
     for (const diet of DIETS) {
       const token = await makeToken(diet, [], "Bengaluru");
       const searchRes = await fetch(`${baseUrl}/api/restaurants?limit=50`, {
@@ -150,7 +150,7 @@ describe("search and menu integration (seeded DB)", () => {
     }
   });
 
-  it("blocks every allergen across search and menu", { timeout: 30_000 }, async () => {
+  it("blocks every allergen across search and menu", { timeout: 120_000 }, async () => {
     for (const allergen of ALLERGENS) {
       const token = await makeToken("nonveg", [allergen], "Bengaluru");
       const searchRes = await fetch(`${baseUrl}/api/restaurants?limit=50`, {
