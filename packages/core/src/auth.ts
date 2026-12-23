@@ -10,6 +10,7 @@ import {
   type Diet,
 } from "./constants.js";
 import {
+  EVAL_TOKEN_TTL_MS,
   LOGIN_TOKEN_TTL_MS,
   generateBearerToken,
   hashPassword,
@@ -192,6 +193,71 @@ export async function signup(db: Database, rawInput: unknown): Promise<AuthResul
   });
 
   return result;
+}
+
+export const evalTokenInputSchema = z
+  .object({
+    diet: z.enum(DIETS, {
+      errorMap: () => ({
+        message: `Unsupported diet. Supported: ${DIETS.join(", ")}`,
+      }),
+    }),
+    allergens: z.array(z.string().min(1)).default([]),
+    city: z.string().min(1),
+    budget: z.number().int().min(0).max(100000),
+  })
+  .strict();
+
+export interface EvalTokenResult {
+  token: string;
+}
+
+export async function createEvalToken(db: Database, rawInput: unknown): Promise<EvalTokenResult> {
+  const parsed = evalTokenInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw validationError(parsed.error.issues.map((i) => i.message).join("; "));
+  }
+  const input = parsed.data;
+  const city = normalizeCity(input.city);
+  const allergens = normalizeAllergens(input.allergens);
+  const center = await getCityCenter(db, city);
+
+  return db.transaction(async (tx) => {
+    const [createdUser] = await tx
+      .insert(users)
+      .values({
+        email: null,
+        passwordHash: null,
+      })
+      .returning({ id: users.id });
+
+    if (!createdUser) {
+      throw new Error("Failed to create eval user");
+    }
+
+    await tx.insert(profiles).values({
+      userId: createdUser.id,
+      diet: input.diet,
+      allergens,
+      city,
+      address: `${city} city centre`,
+      lat: center.lat,
+      lng: center.lng,
+      defaultBudget: input.budget,
+    });
+
+    const token = generateBearerToken();
+    const tokenHash = hashToken(token);
+    const expiresAt = new Date(Date.now() + EVAL_TOKEN_TTL_MS);
+
+    await tx.insert(apiTokens).values({
+      tokenHash,
+      userId: createdUser.id,
+      expiresAt,
+    });
+
+    return { token };
+  });
 }
 
 export async function login(db: Database, rawInput: unknown): Promise<AuthResult> {

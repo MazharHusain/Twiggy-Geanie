@@ -23,3 +23,5 @@ export * from "./errors.js";
 export * from "./constants.js";
 export * from "./crypto.js";
 export * from "./auth.js";
+export * from "./rules.js";
+export * from "./catalog.js";
