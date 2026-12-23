@@ -9,6 +9,8 @@ import {
   getProfile,
   getRestaurantMenu,
   login,
+  placeOrder,
+  previewOrder,
   removeCartItem,
   searchRestaurants,
   signup,
@@ -163,6 +165,26 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         const dishId = String(req.params.dishId ?? "");
         const result = await removeCartItem(db, req.user.userId, dishId);
         res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/orders/preview", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const result = await previewOrder(db, req.user.userId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/orders", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const result = await placeOrder(db, req.user.userId, req.body);
+        res.status(201).json(result);
       } catch (err) {
         next(err);
       }

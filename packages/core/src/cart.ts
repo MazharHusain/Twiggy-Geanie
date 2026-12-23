@@ -66,9 +66,9 @@ export interface CartResponse {
   warnings: string[];
 }
 
-type DbOrTx = Pick<Database, "select" | "insert" | "update" | "delete" | "execute">;
+export type DbOrTx = Pick<Database, "select" | "insert" | "update" | "delete" | "execute">;
 
-async function ensureAndLockCart(tx: DbOrTx, userId: string): Promise<typeof carts.$inferSelect> {
+export async function ensureAndLockCart(tx: DbOrTx, userId: string): Promise<typeof carts.$inferSelect> {
   // Ensure row exists without clobbering existing state
   await tx
     .insert(carts)
@@ -87,7 +87,7 @@ async function ensureAndLockCart(tx: DbOrTx, userId: string): Promise<typeof car
   return locked;
 }
 
-async function fetchCartItemsWithDish(tx: DbOrTx, userId: string) {
+export async function fetchCartItemsWithDish(tx: DbOrTx, userId: string) {
   return tx
     .select({
       dishId: cartItems.dishId,
@@ -106,7 +106,7 @@ async function fetchCartItemsWithDish(tx: DbOrTx, userId: string) {
     .where(eq(cartItems.userId, userId));
 }
 
-async function buildCartResponse(
+export async function buildCartResponse(
   tx: DbOrTx,
   userId: string,
   profile: UserProfile,
