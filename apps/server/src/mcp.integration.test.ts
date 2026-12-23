@@ -136,8 +136,12 @@ describe("MCP server (/mcp) integration with real MCP client", () => {
       const toolNames = listed.tools.map((t) => t.name).sort();
       expect(toolNames).toEqual([
         "add_to_cart",
+        "cancel_order",
         "get_menu",
+        "place_order",
+        "preview_order",
         "search_restaurants",
+        "track_order",
         "update_cart",
         "view_cart",
       ]);
@@ -147,6 +151,14 @@ describe("MCP server (/mcp) integration with real MCP client", () => {
         expect(tool.outputSchema).toBeDefined();
         expect(tool.description).toMatch(/explicit yes/i);
         expect(tool.description).toMatch(/data/i);
+      }
+
+      const orderTools = listed.tools.filter((t) =>
+        ["preview_order", "place_order", "track_order", "cancel_order"].includes(t.name),
+      );
+      for (const tool of orderTools) {
+        expect(tool.description).toMatch(/high_value_ack/i);
+        expect(tool.description).toMatch(/over_budget_ack/i);
       }
 
       // 1. search_restaurants
@@ -233,6 +245,135 @@ describe("MCP server (/mcp) integration with real MCP client", () => {
       const viewB = await clientB.callTool({ name: "view_cart", arguments: {} });
       expect(viewB.isError).toBeFalsy();
       expect((viewB.structuredContent as { items: unknown[] }).items).toEqual([]);
+    } finally {
+      await clientA.close();
+      await clientB.close();
+    }
+  });
+
+  it("places a full order, enforces invalid/reused confirmation, both acks, and user isolation", { timeout: 120_000 }, async () => {
+    const parseErrCode = (res: Awaited<ReturnType<Client["callTool"]>>): string =>
+      JSON.parse((res.content as { type: string; text: string }[])[0]!.text).error.code;
+
+    // Pick a veg allergen-free dish with price in 200..400 for clean high-value & over-budget testing
+    const [dishRow] = await db
+      .select({ id: dishes.id, price: dishes.price, allergens: dishes.allergens })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+      .where(and(eq(restaurants.city, "Bengaluru"), eq(restaurants.isOpen, true), eq(dishes.vegType, "veg")))
+      .limit(100)
+      .then((rows) => rows.filter((d) => d.allergens.length === 0 && d.price >= 200 && d.price <= 400));
+    const qtyForHighValue = Math.floor(2000 / dishRow!.price) + 1;
+
+    // User A has low default_budget=50 so both over_budget_ack and high_value_ack trigger above 2000
+    const tokenA = await makeUser("veg", [], 50);
+    const tokenB = await makeUser("veg", [], 5000);
+    const clientA = await connectClient(tokenA);
+    const clientB = await connectClient(tokenB);
+
+    try {
+      // Invalid confirmation id -> CONFIRMATION_INVALID
+      const invalidPlace = await clientA.callTool({
+        name: "place_order",
+        arguments: { confirmation_id: "invalid-id" },
+      });
+      expect(invalidPlace.isError).toBe(true);
+      expect(parseErrCode(invalidPlace)).toBe("CONFIRMATION_INVALID");
+
+      // Add qty pushing total > 2000 (and > default_budget=50)
+      const add = await clientA.callTool({
+        name: "add_to_cart",
+        arguments: { dish_id: dishRow!.id, quantity: qtyForHighValue },
+      });
+      expect(add.isError).toBeFalsy();
+
+      // preview_order -> requires both acks
+      const preview = await clientA.callTool({ name: "preview_order", arguments: {} });
+      expect(preview.isError).toBeFalsy();
+      expect(hasKeyDeep(preview.structuredContent, "description")).toBe(false);
+      const previewData = preview.structuredContent as {
+        confirmation_id: string;
+        total: number;
+        requires_high_value_ack: boolean;
+        requires_over_budget_ack: boolean;
+      };
+      expect(previewData.total).toBeGreaterThan(2000);
+      expect(previewData.requires_high_value_ack).toBe(true);
+      expect(previewData.requires_over_budget_ack).toBe(true);
+
+      // Missing high_value_ack -> HIGH_VALUE_ACK_REQUIRED (id NOT consumed)
+      const noHighAck = await clientA.callTool({
+        name: "place_order",
+        arguments: { confirmation_id: previewData.confirmation_id, over_budget_ack: true },
+      });
+      expect(noHighAck.isError).toBe(true);
+      expect(parseErrCode(noHighAck)).toBe("HIGH_VALUE_ACK_REQUIRED");
+
+      // Missing over_budget_ack -> OVER_BUDGET_ACK_REQUIRED (id NOT consumed)
+      const noBudgetAck = await clientA.callTool({
+        name: "place_order",
+        arguments: { confirmation_id: previewData.confirmation_id, high_value_ack: true },
+      });
+      expect(noBudgetAck.isError).toBe(true);
+      expect(parseErrCode(noBudgetAck)).toBe("OVER_BUDGET_ACK_REQUIRED");
+
+      // Both acks true -> order PLACED
+      const placed = await clientA.callTool({
+        name: "place_order",
+        arguments: {
+          confirmation_id: previewData.confirmation_id,
+          high_value_ack: true,
+          over_budget_ack: true,
+        },
+      });
+      expect(placed.isError).toBeFalsy();
+      expect(hasKeyDeep(placed.structuredContent, "description")).toBe(false);
+      const placedData = placed.structuredContent as { order_id: string; status: string };
+      expect(placedData.status).toBe("PLACED");
+
+      // Reused confirmation id -> CONFIRMATION_INVALID
+      const reused = await clientA.callTool({
+        name: "place_order",
+        arguments: {
+          confirmation_id: previewData.confirmation_id,
+          high_value_ack: true,
+          over_budget_ack: true,
+        },
+      });
+      expect(reused.isError).toBe(true);
+      expect(parseErrCode(reused)).toBe("CONFIRMATION_INVALID");
+
+      // track_order by A -> PLACED
+      const trackA = await clientA.callTool({
+        name: "track_order",
+        arguments: { order_id: placedData.order_id },
+      });
+      expect(trackA.isError).toBeFalsy();
+      expect(hasKeyDeep(trackA.structuredContent, "description")).toBe(false);
+      expect((trackA.structuredContent as { status: string }).status).toBe("PLACED");
+
+      // User B cannot track or cancel A's order -> NOT_FOUND
+      const trackB = await clientB.callTool({
+        name: "track_order",
+        arguments: { order_id: placedData.order_id },
+      });
+      expect(trackB.isError).toBe(true);
+      expect(parseErrCode(trackB)).toBe("NOT_FOUND");
+
+      const cancelB = await clientB.callTool({
+        name: "cancel_order",
+        arguments: { order_id: placedData.order_id },
+      });
+      expect(cancelB.isError).toBe(true);
+      expect(parseErrCode(cancelB)).toBe("NOT_FOUND");
+
+      // cancel_order by A -> CANCELLED
+      const cancelA = await clientA.callTool({
+        name: "cancel_order",
+        arguments: { order_id: placedData.order_id },
+      });
+      expect(cancelA.isError).toBeFalsy();
+      expect((cancelA.structuredContent as { status: string }).status).toBe("CANCELLED");
     } finally {
       await clientA.close();
       await clientB.close();
