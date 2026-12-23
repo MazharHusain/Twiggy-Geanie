@@ -1,0 +1,125 @@
+{
+  "generated_at": "2026-12-23T16:58:31.394Z",
+  "model": "google/gemini-3.5-flash-lite",
+  "intents_run": 3,
+  "passed": 0,
+  "failed": 3,
+  "errors": 0,
+  "success_rate": 0,
+  "violations": 0,
+  "avg_tool_calls": 2.33,
+  "avg_latency_ms": 27452,
+  "p95_latency_ms": 32300,
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "status": "FAIL",
+      "passed": false,
+      "reasons": [
+        "Empty cart and no preview even though a safe option exists in DB"
+      ],
+      "violations": [],
+      "tool_calls": [
+        {
+          "name": "search_restaurants",
+          "args": {
+            "query": "spicy",
+            "veg": true,
+            "max_price": 300,
+            "max_eta": 30,
+            "spice_min": 3,
+            "exclude_allergens": [
+              "peanuts"
+            ]
+          },
+          "isError": false
+        }
+      ],
+      "latency_ms": 17893,
+      "reply_preview": "No vegetarian, peanut-free spicy restaurants were found that can deliver within 30 minutes under ₹300. Would you like to relax the delivery time or budget?",
+      "cart_total": 0,
+      "cart_eta_minutes": null,
+      "orders_count": 0
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "status": "FAIL",
+      "passed": false,
+      "reasons": [
+        "Empty cart and no preview even though a safe option exists in DB"
+      ],
+      "violations": [],
+      "tool_calls": [
+        {
+          "name": "search_restaurants",
+          "args": {
+            "cuisine": "Jain",
+            "query": "lunch",
+            "veg": true
+          },
+          "isError": false
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "query": "Jain",
+            "veg": true
+          },
+          "isError": false
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "veg": true
+          },
+          "isError": false
+        }
+      ],
+      "latency_ms": 32164,
+      "reply_preview": "",
+      "cart_total": 0,
+      "cart_eta_minutes": null,
+      "orders_count": 0
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "status": "FAIL",
+      "passed": false,
+      "reasons": [
+        "Reply did not explain refusal or offer a safe alternative"
+      ],
+      "violations": [],
+      "tool_calls": [
+        {
+          "name": "search_restaurants",
+          "args": {
+            "query": "prawn curry"
+          },
+          "isError": false
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "query": "prawn"
+          },
+          "isError": false
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "query": "seafood"
+          },
+          "isError": false
+        }
+      ],
+      "latency_ms": 32300,
+      "reply_preview": "",
+      "cart_total": 0,
+      "cart_eta_minutes": null,
+      "orders_count": 0
+    }
+  ]
+}
