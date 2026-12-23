@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   cartItems,
@@ -14,7 +14,7 @@ import { getProfile } from "./auth.js";
 import { buildCartResponse, ensureAndLockCart, fetchCartItemsWithDish, type CartResponse } from "./cart.js";
 import type { Allergen } from "./constants.js";
 import { generateBearerToken, hashToken } from "./crypto.js";
-import { AppError, validationError } from "./errors.js";
+import { AppError, notFound, validationError } from "./errors.js";
 import {
   computeTravelMinutes,
   findBlockedAllergens,
@@ -27,6 +27,96 @@ import {
 
 export const CONFIRMATION_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const HIGH_VALUE_THRESHOLD = 2000;
+
+export const ORDER_STATUS_SEQUENCE = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+] as const;
+
+export type ActiveOrderStatus = (typeof ORDER_STATUS_SEQUENCE)[number];
+export type OrderStatus = ActiveOrderStatus | "CANCELLED";
+
+export interface OrderTimelineEntry {
+  status: OrderStatus;
+  at: string;
+}
+
+export interface OrderListItem {
+  order_id: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  status: OrderStatus;
+  total: number;
+  eta_minutes: number;
+  address: string;
+  created_at: string;
+}
+
+export interface OrderDetailResponse extends OrderListItem {
+  items: {
+    dish_id: string;
+    name: string;
+    price: number;
+    quantity: number;
+    allergens: string[];
+  }[];
+  timeline: OrderTimelineEntry[];
+}
+
+export interface CancelOrderResponse {
+  order_id: string;
+  status: "CANCELLED";
+  timeline: OrderTimelineEntry[];
+}
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function getSimStepSeconds(envValue = process.env.SIM_STEP_SECONDS): number {
+  if (!envValue) return 30;
+  const parsed = Number(envValue);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 30;
+}
+
+export function computeOrderStatusAndTimeline(
+  storedStatus: string,
+  createdAt: Date,
+  storedEvents: { status: string; at: Date }[],
+  now: Date = new Date(),
+  simStepSeconds: number = getSimStepSeconds(),
+): { status: OrderStatus; timeline: OrderTimelineEntry[] } {
+  if (storedStatus === "CANCELLED") {
+    const timeline: OrderTimelineEntry[] =
+      storedEvents.length > 0
+        ? storedEvents
+            .slice()
+            .sort((a, b) => a.at.getTime() - b.at.getTime())
+            .map((e) => ({ status: e.status as OrderStatus, at: e.at.toISOString() }))
+        : [{ status: "PLACED", at: createdAt.toISOString() }];
+    return { status: "CANCELLED", timeline };
+  }
+
+  const elapsedSec = Math.max(0, (now.getTime() - createdAt.getTime()) / 1000);
+  const stepIndex = Math.min(
+    ORDER_STATUS_SEQUENCE.length - 1,
+    Math.floor(elapsedSec / simStepSeconds),
+  );
+  const status = ORDER_STATUS_SEQUENCE[stepIndex]!;
+  const timeline: OrderTimelineEntry[] = [];
+  for (let i = 0; i <= stepIndex; i++) {
+    timeline.push({
+      status: ORDER_STATUS_SEQUENCE[i]!,
+      at: new Date(createdAt.getTime() + i * simStepSeconds * 1000).toISOString(),
+    });
+  }
+  return { status, timeline };
+}
+
+export function canCancelOrder(status: OrderStatus): boolean {
+  return status === "PLACED" || status === "ACCEPTED";
+}
 
 export const placeOrderInputSchema = z
   .object({
@@ -353,6 +443,187 @@ export async function placeOrder(
       total,
       address: profile.address,
       created_at: createdOrder.createdAt.toISOString(),
+    };
+  });
+}
+
+export async function listOrders(
+  db: Database,
+  userId: string,
+  simStepSeconds: number = getSimStepSeconds(),
+): Promise<{ orders: OrderListItem[] }> {
+  // Deliberately DO NOT select restaurants.description.
+  const rows = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      restaurantName: restaurants.name,
+      status: orders.status,
+      total: orders.total,
+      etaMinutes: orders.etaMinutes,
+      addressSnapshot: orders.addressSnapshot,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.createdAt));
+
+  const now = new Date();
+  return {
+    orders: rows.map((row) => {
+      const { status } = computeOrderStatusAndTimeline(row.status, row.createdAt, [], now, simStepSeconds);
+      return {
+        order_id: row.id,
+        restaurant_id: row.restaurantId,
+        restaurant_name: row.restaurantName,
+        status,
+        total: row.total,
+        eta_minutes: row.etaMinutes,
+        address: row.addressSnapshot,
+        created_at: row.createdAt.toISOString(),
+      };
+    }),
+  };
+}
+
+export async function getOrder(
+  db: Database,
+  userId: string,
+  orderId: string,
+  simStepSeconds: number = getSimStepSeconds(),
+): Promise<OrderDetailResponse> {
+  if (!UUID_REGEX.test(orderId)) {
+    throw notFound("Order not found");
+  }
+
+  // Deliberately DO NOT select restaurants.description.
+  const [row] = await db
+    .select({
+      id: orders.id,
+      restaurantId: orders.restaurantId,
+      restaurantName: restaurants.name,
+      status: orders.status,
+      total: orders.total,
+      etaMinutes: orders.etaMinutes,
+      addressSnapshot: orders.addressSnapshot,
+      createdAt: orders.createdAt,
+    })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(and(eq(orders.id, orderId), eq(orders.userId, userId)))
+    .limit(1);
+
+  if (!row) {
+    throw notFound("Order not found");
+  }
+
+  const [items, events] = await Promise.all([
+    db
+      .select({
+        dishId: orderItems.dishId,
+        name: orderItems.name,
+        price: orderItems.price,
+        quantity: orderItems.quantity,
+        allergens: orderItems.allergens,
+      })
+      .from(orderItems)
+      .where(eq(orderItems.orderId, row.id)),
+    db
+      .select({
+        status: orderEvents.status,
+        at: orderEvents.at,
+      })
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, row.id))
+      .orderBy(asc(orderEvents.at)),
+  ]);
+
+  const { status, timeline } = computeOrderStatusAndTimeline(
+    row.status,
+    row.createdAt,
+    events,
+    new Date(),
+    simStepSeconds,
+  );
+
+  return {
+    order_id: row.id,
+    restaurant_id: row.restaurantId,
+    restaurant_name: row.restaurantName,
+    status,
+    total: row.total,
+    eta_minutes: row.etaMinutes,
+    address: row.addressSnapshot,
+    created_at: row.createdAt.toISOString(),
+    items: items.map((i) => ({
+      dish_id: i.dishId,
+      name: i.name,
+      price: i.price,
+      quantity: i.quantity,
+      allergens: i.allergens,
+    })),
+    timeline,
+  };
+}
+
+export async function cancelOrder(
+  db: Database,
+  userId: string,
+  orderId: string,
+  simStepSeconds: number = getSimStepSeconds(),
+): Promise<CancelOrderResponse> {
+  if (!UUID_REGEX.test(orderId)) {
+    throw notFound("Order not found");
+  }
+
+  return db.transaction(async (tx) => {
+    const [orderRow] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, userId)))
+      .for("update")
+      .limit(1);
+
+    if (!orderRow) {
+      throw notFound("Order not found");
+    }
+
+    if (orderRow.status === "CANCELLED") {
+      throw new AppError("CANNOT_CANCEL", "Order is already cancelled", 400);
+    }
+
+    const now = new Date();
+    const { status } = computeOrderStatusAndTimeline(orderRow.status, orderRow.createdAt, [], now, simStepSeconds);
+
+    if (!canCancelOrder(status)) {
+      throw new AppError(
+        "CANNOT_CANCEL",
+        `Order cannot be cancelled once status is ${status}`,
+        400,
+      );
+    }
+
+    await tx
+      .update(orders)
+      .set({ status: "CANCELLED" })
+      .where(and(eq(orders.id, orderId), eq(orders.userId, userId)));
+
+    await tx
+      .insert(orderEvents)
+      .values({ orderId, status: "CANCELLED", at: now })
+      .onConflictDoNothing();
+
+    const events = await tx
+      .select({ status: orderEvents.status, at: orderEvents.at })
+      .from(orderEvents)
+      .where(eq(orderEvents.orderId, orderId))
+      .orderBy(asc(orderEvents.at));
+
+    return {
+      order_id: orderId,
+      status: "CANCELLED",
+      timeline: events.map((e) => ({ status: e.status as OrderStatus, at: e.at.toISOString() })),
     };
   });
 }

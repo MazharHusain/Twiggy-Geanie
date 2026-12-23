@@ -4,10 +4,14 @@ import { config } from "dotenv";
 import express, { type Express } from "express";
 import {
   addToCart,
+  cancelOrder,
   createEvalToken,
   getHealth,
+  getOrder,
   getProfile,
   getRestaurantMenu,
+  getSimStepSeconds,
+  listOrders,
   login,
   placeOrder,
   previewOrder,
@@ -185,6 +189,103 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         if (!req.user) throw unauthorized();
         const result = await placeOrder(db, req.user.userId, req.body);
         res.status(201).json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.get("/api/orders", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const result = await listOrders(db, req.user.userId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.get("/api/orders/:id", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const orderId = String(req.params.id ?? "");
+        const result = await getOrder(db, req.user.userId, orderId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/orders/:id/cancel", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const orderId = String(req.params.id ?? "");
+        const result = await cancelOrder(db, req.user.userId, orderId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.get("/api/orders/:id/stream", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const userId = req.user.userId;
+        const orderId = String(req.params.id ?? "");
+        const initial = await getOrder(db, userId, orderId);
+
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders();
+
+        const sendEvent = (payload: typeof initial) => {
+          res.write(`data: ${JSON.stringify(payload)}\n\n`);
+        };
+
+        let lastStatus = initial.status;
+        sendEvent(initial);
+
+        if (lastStatus === "DELIVERED" || lastStatus === "CANCELLED") {
+          res.end();
+          return;
+        }
+
+        const simStepMs = getSimStepSeconds() * 1000;
+        const pollMs = Math.max(150, Math.min(2000, Math.floor(simStepMs / 2)));
+        let closed = false;
+        let inFlight = false;
+
+        const cleanup = () => {
+          if (closed) return;
+          closed = true;
+          clearInterval(timer);
+        };
+
+        const timer = setInterval(async () => {
+          if (closed || inFlight) return;
+          inFlight = true;
+          try {
+            const current = await getOrder(db, userId, orderId);
+            if (closed) return;
+            if (current.status !== lastStatus) {
+              lastStatus = current.status;
+              sendEvent(current);
+            }
+            if (current.status === "DELIVERED" || current.status === "CANCELLED") {
+              cleanup();
+              res.end();
+            }
+          } catch {
+            cleanup();
+            if (!res.writableEnded) res.end();
+          } finally {
+            inFlight = false;
+          }
+        }, pollMs);
+
+        req.on("close", cleanup);
+        res.on("close", cleanup);
       } catch (err) {
         next(err);
       }
