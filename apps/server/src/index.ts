@@ -23,9 +23,17 @@ import {
   updateProfile,
   viewCart,
 } from "@twiggy/core";
+import { z } from "zod";
 import { createDb, type Database } from "@twiggy/db";
+import {
+  AgentSessionStore,
+  confirmPendingOrder,
+  createMcpClientCaller,
+  runAgentTurn,
+  type AgentEvent,
+} from "./agent.js";
 import { mountMcpRoutes } from "./mcp.js";
-import { errorHandler, requireAuth, type AuthenticatedRequest } from "./middleware.js";
+import { errorHandler, extractBearerToken, requireAuth, type AuthenticatedRequest } from "./middleware.js";
 import { createRateLimiter } from "./rateLimit.js";
 
 export interface AppOptions {
@@ -294,6 +302,114 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
     });
 
     mountMcpRoutes(app, db);
+
+    const chatSessions = new AgentSessionStore();
+    const chatBodySchema = z.object({ message: z.string().trim().min(1).max(2000) }).strict();
+    const confirmBodySchema = z
+      .object({
+        confirmation_id: z.string().trim().min(1).max(256).optional(),
+        high_value_ack: z.boolean().optional(),
+        over_budget_ack: z.boolean().optional(),
+      })
+      .strict();
+
+    const getLocalMcpUrl = (req: AuthenticatedRequest): string => {
+      const configured = process.env.API_URL?.trim().replace(/\/+$/, "");
+      if (configured) return `${configured}/mcp`;
+      const port = req.socket.localPort ?? Number(process.env.PORT ?? 3001);
+      return `http://127.0.0.1:${port}/mcp`;
+    };
+
+    const writeSse = (res: express.Response, event: AgentEvent) => {
+      if (!res.writableEnded) {
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      }
+    };
+
+    app.post("/api/chat", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const token = extractBearerToken(req.headers.authorization);
+        if (!token) throw unauthorized();
+        const parsed = chatBodySchema.safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({
+            error: { code: "VALIDATION", message: "message must be a non-empty string (max 2000 chars)" },
+          });
+          return;
+        }
+
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders();
+
+        const caller = await createMcpClientCaller(getLocalMcpUrl(req), token);
+        try {
+          await runAgentTurn({
+            userId: req.user.userId,
+            message: parsed.data.message,
+            sessions: chatSessions,
+            caller,
+            onEvent: (ev) => writeSse(res, ev),
+          });
+        } finally {
+          await caller.close();
+          if (!res.writableEnded) res.end();
+        }
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/chat/confirm", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const token = extractBearerToken(req.headers.authorization);
+        if (!token) throw unauthorized();
+        const parsed = confirmBodySchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          res.status(400).json({
+            error: { code: "VALIDATION", message: "Invalid confirmation payload" },
+          });
+          return;
+        }
+
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        res.setHeader("X-Accel-Buffering", "no");
+        res.flushHeaders();
+
+        const caller = await createMcpClientCaller(getLocalMcpUrl(req), token);
+        try {
+          await confirmPendingOrder({
+            userId: req.user.userId,
+            sessions: chatSessions,
+            caller,
+            confirmationId: parsed.data.confirmation_id,
+            highValueAck: parsed.data.high_value_ack,
+            overBudgetAck: parsed.data.over_budget_ack,
+            onEvent: (ev) => writeSse(res, ev),
+          });
+        } finally {
+          await caller.close();
+          if (!res.writableEnded) res.end();
+        }
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/chat/reset", auth, (req: AuthenticatedRequest, res) => {
+      if (!req.user) {
+        res.status(401).json({ error: { code: "UNAUTHORIZED", message: "Authentication required" } });
+        return;
+      }
+      chatSessions.reset(req.user.userId);
+      res.json({ ok: true });
+    });
   }
 
   app.use(errorHandler);
