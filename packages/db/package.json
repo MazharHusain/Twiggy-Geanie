@@ -13,6 +13,17 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node dist/migrate.js",
+    "db:verify": "node dist/verify.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.11"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11"
   }
 }

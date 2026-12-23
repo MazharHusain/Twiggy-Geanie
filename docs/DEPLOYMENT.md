@@ -1,5 +1,5 @@
 # Deployment
-Web on Vercel; server on Render or Railway (long-running, needed for SSE); database on Neon.
+Web on Vercel; server on Render or Railway (long-running, needed for SSE); database on Supabase Postgres (session pooler `DATABASE_URL`; keep our own auth and RLS enabled on every table with no public policies).
 
 ## .env.example
     DATABASE_URL=

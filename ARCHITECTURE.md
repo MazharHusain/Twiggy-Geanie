@@ -5,7 +5,7 @@
     REST /api/* -----------------------------------> core services
 
 ## Stack
-TypeScript monorepo (npm workspaces): `apps/web` Next.js; `apps/server` Express serving REST and `/mcp` with the official MCP TypeScript SDK; `packages/core` business rules; Postgres (Neon) with Drizzle; Vercel AI SDK with any tool-calling LLM set by env; Vitest.
+TypeScript monorepo (npm workspaces): `apps/web` Next.js; `apps/server` Express serving REST and `/mcp` with the official MCP TypeScript SDK; `packages/core` business rules; Postgres (Supabase, no Supabase Auth or `supabase-js`) with Drizzle; Vercel AI SDK with any tool-calling LLM set by env; Vitest.
 
     apps/web  apps/server  packages/core  packages/db  scripts/{seed,eval}  data/  docs/
 
