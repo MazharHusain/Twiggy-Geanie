@@ -24,6 +24,7 @@ import {
   viewCart,
 } from "@twiggy/core";
 import { createDb, type Database } from "@twiggy/db";
+import { mountMcpRoutes } from "./mcp.js";
 import { errorHandler, requireAuth, type AuthenticatedRequest } from "./middleware.js";
 import { createRateLimiter } from "./rateLimit.js";
 
@@ -290,6 +291,8 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         next(err);
       }
     });
+
+    mountMcpRoutes(app, db);
   }
 
   app.use(errorHandler);
