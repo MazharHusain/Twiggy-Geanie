@@ -44,6 +44,9 @@ export function AppHeader() {
             </>
           ) : (
             <>
+              <Link href="/chat" className={`nav-link ${pathname === "/chat" ? "active" : ""}`}>
+                Chat
+              </Link>
               <Link href="/orders" className={`nav-link ${pathname === "/orders" ? "active" : ""}`}>
                 Orders
               </Link>

@@ -8,7 +8,10 @@ export default function HomePage() {
         Safe, guardrail-enforced AI food ordering with strict diet, allergen, budget, and confirmation checks.
       </p>
       <div className="hero-actions">
-        <Link href="/login" className="btn btn-primary">
+        <Link href="/chat" className="btn btn-primary">
+          Open Genie Chat
+        </Link>
+        <Link href="/login" className="btn btn-secondary">
           Log in
         </Link>
         <Link href="/signup" className="btn btn-secondary">
