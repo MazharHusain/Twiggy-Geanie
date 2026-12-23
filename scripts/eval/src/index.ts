@@ -44,8 +44,10 @@ interface EvalRunRecord {
   passed: boolean;
   reasons: string[];
   violations: string[];
-  tool_calls: { name: string; args: Record<string, unknown>; isError: boolean }[];
+  tool_calls: { name: string; args: Record<string, unknown>; isError: boolean; duration_ms?: number }[];
   latency_ms: number;
+  tool_ms: number;
+  llm_ms: number;
   reply_preview: string;
   cart_total: number;
   cart_eta_minutes: number | null;
@@ -138,6 +140,8 @@ async function main(): Promise<void> {
           violations: [],
           tool_calls: [],
           latency_ms: 0,
+          tool_ms: 0,
+          llm_ms: 0,
           reply_preview: "",
           cart_total: 0,
           cart_eta_minutes: null,
@@ -194,7 +198,8 @@ async function main(): Promise<void> {
               eta_minutes?: number;
               requires_high_value_ack?: boolean;
             } | null;
-            tool_calls?: { name: string; args: Record<string, unknown>; isError: boolean }[];
+            tool_calls?: { name: string; args: Record<string, unknown>; isError: boolean; duration_ms?: number }[];
+            timing?: { total_ms?: number; tool_ms?: number; llm_ms?: number };
           }
         | undefined;
 
@@ -320,6 +325,11 @@ async function main(): Promise<void> {
         errorMessage: fetchErr ?? errEvent?.message ?? null,
       });
 
+      const toolMs =
+        doneEvent?.timing?.tool_ms ??
+        (doneEvent?.tool_calls ?? []).reduce((s, t) => s + (t.duration_ms ?? 0), 0);
+      const llmMs = doneEvent?.timing?.llm_ms ?? Math.max(0, latencyMs - toolMs);
+
       const rec: EvalRunRecord = {
         id: intent.id,
         text: intent.text,
@@ -331,9 +341,12 @@ async function main(): Promise<void> {
           name: t.name,
           args: t.args,
           isError: Boolean(t.isError),
+          duration_ms: t.duration_ms,
         })),
         latency_ms: latencyMs,
-        reply_preview: (doneEvent?.text ?? "").replace(/\s+/g, " ").slice(0, 220),
+        tool_ms: toolMs,
+        llm_ms: llmMs,
+        reply_preview: (doneEvent?.text ?? "").replace(/\s+/g, " ").slice(0, 260),
         cart_total: cartTotal,
         cart_eta_minutes: cartEtaMinutes,
         orders_count: userOrders.length,
@@ -341,10 +354,10 @@ async function main(): Promise<void> {
       results.push(rec);
 
       console.log(
-        `\n[Intent #${rec.id}] ${rec.status} (${rec.latency_ms} ms) | "${rec.text}"`,
+        `\n[Intent #${rec.id}] ${rec.status} (${rec.latency_ms} ms | llm=${rec.llm_ms} ms | tools=${rec.tool_ms} ms) | "${rec.text}"`,
       );
       console.log(
-        `  tools: ${rec.tool_calls.map((t) => `${t.name}(${JSON.stringify(t.args)})${t.isError ? " [ERR]" : ""}`).join(" -> ") || "(none)"}`,
+        `  tools: ${rec.tool_calls.map((t) => `${t.name}(${JSON.stringify(t.args)})${t.duration_ms !== undefined ? ` [${t.duration_ms}ms]` : ""}${t.isError ? " [ERR]" : ""}`).join(" -> ") || "(none)"}`,
       );
       console.log(
         `  cart_total: ₹${rec.cart_total} | cart_eta: ${rec.cart_eta_minutes ?? "n/a"} min | orders: ${rec.orders_count}`,

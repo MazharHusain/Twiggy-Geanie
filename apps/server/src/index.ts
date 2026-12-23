@@ -345,6 +345,7 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         res.setHeader("X-Accel-Buffering", "no");
         res.flushHeaders();
 
+        const profile = await getProfile(db, req.user.userId);
         const caller = await createMcpClientCaller(getLocalMcpUrl(req), token);
         try {
           await runAgentTurn({
@@ -352,6 +353,12 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
             message: parsed.data.message,
             sessions: chatSessions,
             caller,
+            userContext: {
+              diet: profile.diet,
+              allergens: profile.allergens,
+              city: profile.city,
+              default_budget: profile.default_budget,
+            },
             onEvent: (ev) => writeSse(res, ev),
           });
         } finally {

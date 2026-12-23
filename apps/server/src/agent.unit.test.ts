@@ -3,6 +3,7 @@ import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import {
   AgentSessionStore,
   buildAgentTools,
+  buildSystemPrompt,
   confirmPendingOrder,
   formatLlmError,
   isRateLimitError,
@@ -246,5 +247,61 @@ describe("Genie agent unit tests (mocked LLM)", () => {
       expect(errEvent.code).toBe("RATE_LIMITED");
       expect(errEvent.message).not.toContain("secret-key-leak");
     }
+  });
+
+  it("never returns an empty reply and includes timing and user profile context", async () => {
+    const emptyModel = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            {
+              type: "finish",
+              finishReason: { unified: "stop", raw: "stop" },
+              usage: {
+                inputTokens: { total: 5, noCache: 5, cacheRead: undefined, cacheWrite: undefined },
+                outputTokens: { total: 0, text: 0, reasoning: undefined },
+              },
+            },
+          ],
+        }),
+      }),
+    });
+
+    const prompt = buildSystemPrompt({
+      diet: "jain",
+      allergens: ["shellfish", "peanut"],
+      city: "Chennai",
+      default_budget: 500,
+    });
+    expect(prompt).toContain("jain");
+    expect(prompt).toContain("shellfish, peanut");
+    expect(prompt).toContain("Chennai");
+
+    const sessions = new AgentSessionStore();
+    const caller = makeMockCaller();
+    const events: AgentEvent[] = [];
+
+    await runAgentTurn({
+      userId: "user-empty",
+      message: "find food",
+      sessions,
+      caller,
+      model: emptyModel,
+      onEvent: (e) => events.push(e),
+    });
+
+    const done = events.find((e) => e.type === "done") as Extract<AgentEvent, { type: "done" }> | undefined;
+    expect(done).toBeDefined();
+    expect(done!.text.trim().length).toBeGreaterThan(0);
+    expect(done!.text).toMatch(/not placed any order/i);
+    expect(done!.timing).toBeDefined();
+    expect(done!.timing!.total_ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it("documents search_restaurants query constraints clearly", () => {
+    const sessions = new AgentSessionStore();
+    const caller = makeMockCaller();
+    const tools = buildAgentTools(caller, sessions.get("user-desc"), [], () => {});
+    expect(tools.search_restaurants?.description).toMatch(/omit `query`/i);
   });
 });
