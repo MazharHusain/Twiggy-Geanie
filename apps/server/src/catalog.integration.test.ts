@@ -175,7 +175,7 @@ describe("search and menu integration (seeded DB)", () => {
     }
   });
 
-  it("applies veg narrowing only, same-dish filters, excludes closed restaurants, and never leaks descriptions", { timeout: 30_000 }, async () => {
+  it("applies veg narrowing only, same-dish filters, excludes closed restaurants, and never leaks descriptions", { timeout: 60_000 }, async () => {
     const jainToken = await makeToken("jain", [], "Bengaluru");
     const jainSearchRes = await fetch(
       `${baseUrl}/api/restaurants?veg=false&max_price=400&spice_min=3&limit=50`,

@@ -8,7 +8,7 @@ JSON; bearer token except where marked public. Errors: `{"error":{"code","messag
 | GET, PUT /api/profile | own profile |
 | GET /api/restaurants | q, cuisine, veg (only narrows profile diet), max_price, min_rating, max_eta, spice_min, limit |
 | GET /api/restaurants/:id/menu | filtered by diet and allergens |
-| GET /api/cart; POST /api/cart/items; PATCH, DELETE /api/cart/items/:dishId | POST accepts `{ dish_id, quantity, extra_allergens?, max_total?, replace_cart? }`; emptying clears `restaurant_id`, `extra_allergens`, `max_total` |
+| GET /api/cart; POST /api/cart/items; PATCH, DELETE /api/cart/items/:dishId | POST accepts `{ dish_id, quantity, extra_allergens?, max_total?, replace_cart? }`; emptying clears `restaurant_id` and `max_total`, while `extra_allergens` survive `replace_cart` and emptying (union only) until an order is placed |
 | POST /api/orders/preview | returns confirmation_id, requires_high_value_ack, requires_over_budget_ack |
 | POST /api/orders | needs confirmation_id; optional high_value_ack, over_budget_ack |
 | GET /api/orders, /api/orders/:id; POST /api/orders/:id/cancel | |

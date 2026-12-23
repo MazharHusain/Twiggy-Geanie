@@ -3,15 +3,19 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { config } from "dotenv";
 import express, { type Express } from "express";
 import {
+  addToCart,
   createEvalToken,
   getHealth,
   getProfile,
   getRestaurantMenu,
   login,
+  removeCartItem,
   searchRestaurants,
   signup,
   unauthorized,
+  updateCartItem,
   updateProfile,
+  viewCart,
 } from "@twiggy/core";
 import { createDb, type Database } from "@twiggy/db";
 import { errorHandler, requireAuth, type AuthenticatedRequest } from "./middleware.js";
@@ -116,6 +120,48 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         if (!req.user) throw unauthorized();
         const restaurantId = String(req.params.id ?? "");
         const result = await getRestaurantMenu(db, req.user.userId, restaurantId, req.query);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.get("/api/cart", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const result = await viewCart(db, req.user.userId);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.post("/api/cart/items", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const result = await addToCart(db, req.user.userId, req.body);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.patch("/api/cart/items/:dishId", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const dishId = String(req.params.dishId ?? "");
+        const result = await updateCartItem(db, req.user.userId, dishId, req.body);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    });
+
+    app.delete("/api/cart/items/:dishId", auth, async (req: AuthenticatedRequest, res, next) => {
+      try {
+        if (!req.user) throw unauthorized();
+        const dishId = String(req.params.dishId ?? "");
+        const result = await removeCartItem(db, req.user.userId, dishId);
         res.json(result);
       } catch (err) {
         next(err);

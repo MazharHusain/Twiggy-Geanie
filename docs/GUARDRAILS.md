@@ -12,6 +12,7 @@
 | Descriptions never leave the database | all outputs |
 
 Budget rules:
+- `extra_allergens` are union-only and survive `replace_cart` and emptying the cart by remove or update, until an order is placed.
 - A `max_total` stated by the user is a hard limit and overrides the profile `default_budget` for that cart. Later calls may only lower it. To raise it, the user must say so and the cart is rebuilt with `replace_cart`.
 - With no stated `max_total`, exceeding `default_budget` does not block the cart. `preview_order` returns `requires_over_budget_ack`, and `place_order` needs `over_budget_ack=true` after the user explicitly agrees.
 - Above 2000 always needs `high_value_ack`, even with a stated limit.
