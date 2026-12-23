@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
-import { dishes, restaurants, type Database } from "@twiggy/db";
+import { carts, dishes, restaurants, type Database } from "@twiggy/db";
 import { getProfile } from "./auth.js";
 import { normalizeAllergens, type Allergen } from "./constants.js";
 import { notFound, validationError } from "./errors.js";
@@ -78,8 +78,22 @@ export interface MenuResponse {
   hidden_count: number;
 }
 
-function buildBlockedAllergens(profileAllergens: readonly string[], extra?: readonly string[]): Set<Allergen> {
-  const blocked = new Set<Allergen>(profileAllergens as Allergen[]);
+async function buildBlockedAllergens(
+  db: Database,
+  userId: string,
+  profileAllergens: readonly string[],
+  extra?: readonly string[],
+): Promise<Set<Allergen>> {
+  const [cartRow] = await db
+    .select({ extraAllergens: carts.extraAllergens })
+    .from(carts)
+    .where(eq(carts.userId, userId))
+    .limit(1);
+
+  const blocked = new Set<Allergen>([
+    ...(profileAllergens as Allergen[]),
+    ...((cartRow?.extraAllergens ?? []) as Allergen[]),
+  ]);
   if (extra && extra.length > 0) {
     for (const a of normalizeAllergens(extra)) {
       blocked.add(a);
@@ -100,7 +114,7 @@ export async function searchRestaurants(
   const input = parsed.data;
 
   const profile = await getProfile(db, userId);
-  const blockedAllergens = buildBlockedAllergens(profile.allergens, input.exclude_allergens);
+  const blockedAllergens = await buildBlockedAllergens(db, userId, profile.allergens, input.exclude_allergens);
   const speedKmph = getDeliveryKmph();
   const enforceHours = isEnforceOpenHours();
   const now = new Date();
@@ -236,7 +250,7 @@ export async function getRestaurantMenu(
   const input = parsed.data;
 
   const profile = await getProfile(db, userId);
-  const blockedAllergens = buildBlockedAllergens(profile.allergens, input.exclude_allergens);
+  const blockedAllergens = await buildBlockedAllergens(db, userId, profile.allergens, input.exclude_allergens);
   const speedKmph = getDeliveryKmph();
 
   // Deliberately DO NOT select restaurants.description (never leaves the database).

@@ -46,9 +46,10 @@ function parseTrustProxyEnv(raw: string | undefined): number {
 
 export function createApp(db?: Database, options: AppOptions = {}): Express {
   const app = express();
+  app.disable("x-powered-by");
   const trustProxy = options.trustProxy ?? parseTrustProxyEnv(process.env.TRUST_PROXY ?? "1");
   app.set("trust proxy", trustProxy === 0 ? false : trustProxy);
-  app.use(express.json());
+  app.use(express.json({ limit: "100kb" }));
 
   app.get("/health", (_req, res) => {
     res.json(getHealth("twiggy-server"));

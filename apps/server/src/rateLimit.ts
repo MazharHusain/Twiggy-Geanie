@@ -8,9 +8,15 @@ export interface RateLimiterOptions {
 
 export function createRateLimiter(options: RateLimiterOptions): RequestHandler {
   const hits = new Map<string, { count: number; resetAt: number }>();
+  const MAX_TRACKED_KEYS = 10_000;
 
   return (req, _res, next) => {
     const now = Date.now();
+    if (hits.size > MAX_TRACKED_KEYS) {
+      for (const [k, v] of hits) {
+        if (v.resetAt <= now) hits.delete(k);
+      }
+    }
     const key = req.ip ?? req.socket.remoteAddress ?? "unknown";
     const entry = hits.get(key);
 
