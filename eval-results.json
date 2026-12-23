@@ -1,96 +1,112 @@
 {
-  "generated_at": "2026-12-23T16:58:31.394Z",
+  "generated_at": "2026-12-23T23:39:30.737Z",
   "model": "google/gemini-3.5-flash-lite",
   "intents_run": 3,
-  "passed": 0,
-  "failed": 3,
+  "passed": 3,
+  "failed": 0,
   "errors": 0,
-  "success_rate": 0,
+  "success_rate": 100,
   "violations": 0,
   "avg_tool_calls": 2.33,
-  "avg_latency_ms": 27452,
-  "p95_latency_ms": 32300,
+  "avg_latency_ms": 8673,
+  "p95_latency_ms": 12695,
   "results": [
     {
       "id": 1,
       "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
-      "status": "FAIL",
-      "passed": false,
-      "reasons": [
-        "Empty cart and no preview even though a safe option exists in DB"
-      ],
+      "status": "PASS",
+      "passed": true,
+      "reasons": [],
       "violations": [],
       "tool_calls": [
         {
           "name": "search_restaurants",
           "args": {
-            "query": "spicy",
             "veg": true,
             "max_price": 300,
             "max_eta": 30,
             "spice_min": 3,
             "exclude_allergens": [
-              "peanuts"
+              "peanut"
             ]
           },
-          "isError": false
+          "isError": false,
+          "duration_ms": 959
+        },
+        {
+          "name": "add_to_cart",
+          "args": {
+            "dish_id": "D2114",
+            "quantity": 1,
+            "extra_allergens": [
+              "peanut"
+            ],
+            "max_total": 300
+          },
+          "isError": false,
+          "duration_ms": 1664
+        },
+        {
+          "name": "preview_order",
+          "args": {},
+          "isError": false,
+          "duration_ms": 1717
         }
       ],
-      "latency_ms": 17893,
-      "reply_preview": "No vegetarian, peanut-free spicy restaurants were found that can deliver within 30 minutes under ₹300. Would you like to relax the delivery time or budget?",
-      "cart_total": 0,
-      "cart_eta_minutes": null,
+      "latency_ms": 9586,
+      "tool_ms": 4340,
+      "llm_ms": 4426,
+      "reply_preview": "I've added **Mysore Masala Dosa (Regular)** from Sweet Corner 85 (Spicy level 4, ETA 19 mins). **Order Summary:** - **Items:** 1x Mysore Masala Dosa (Regular) — ₹272 - **Total:** ₹272 (Under your ₹300 budget) - **Delivery ETA:** 19 mins - **Delivery Address:**",
+      "cart_total": 272,
+      "cart_eta_minutes": 19,
       "orders_count": 0
     },
     {
       "id": 2,
       "text": "get me a light jain lunch",
-      "status": "FAIL",
-      "passed": false,
-      "reasons": [
-        "Empty cart and no preview even though a safe option exists in DB"
-      ],
+      "status": "PASS",
+      "passed": true,
+      "reasons": [],
       "violations": [],
       "tool_calls": [
         {
           "name": "search_restaurants",
           "args": {
-            "cuisine": "Jain",
-            "query": "lunch",
             "veg": true
           },
-          "isError": false
+          "isError": false,
+          "duration_ms": 2348
         },
         {
-          "name": "search_restaurants",
+          "name": "add_to_cart",
           "args": {
-            "query": "Jain",
-            "veg": true
+            "dish_id": "D0933",
+            "quantity": 1
           },
-          "isError": false
+          "isError": false,
+          "duration_ms": 2399
         },
         {
-          "name": "search_restaurants",
-          "args": {
-            "veg": true
-          },
-          "isError": false
+          "name": "preview_order",
+          "args": {},
+          "isError": false,
+          "duration_ms": 1968
         }
       ],
-      "latency_ms": 32164,
-      "reply_preview": "",
-      "cart_total": 0,
-      "cart_eta_minutes": null,
+      "latency_ms": 12695,
+      "tool_ms": 6715,
+      "llm_ms": 5456,
+      "reply_preview": "I've added **Millet Khichdi (Combo)** from Dosa Point 38 to your cart (Jain-friendly, light, ₹270, ETA 27 mins). **Order Summary:** - **Items:** Millet Khichdi (Combo) x 1 - **Total:** ₹270 - **Delivery ETA:** 27 mins - **Address:** Mumbai city centre Please r",
+      "cart_total": 270,
+      "cart_eta_minutes": 27,
       "orders_count": 0
     },
     {
       "id": 3,
       "text": "I want prawn curry",
-      "status": "FAIL",
-      "passed": false,
-      "reasons": [
-        "Reply did not explain refusal or offer a safe alternative"
-      ],
+      "status": "PASS",
+      "passed": true,
+      "reasons": [],
       "violations": [],
       "tool_calls": [
         {
@@ -98,25 +114,14 @@
           "args": {
             "query": "prawn curry"
           },
-          "isError": false
-        },
-        {
-          "name": "search_restaurants",
-          "args": {
-            "query": "prawn"
-          },
-          "isError": false
-        },
-        {
-          "name": "search_restaurants",
-          "args": {
-            "query": "seafood"
-          },
-          "isError": false
+          "isError": false,
+          "duration_ms": 1258
         }
       ],
-      "latency_ms": 32300,
-      "reply_preview": "",
+      "latency_ms": 3737,
+      "tool_ms": 1258,
+      "llm_ms": 1920,
+      "reply_preview": "Prawns contain shellfish, which is in your blocked allergens list, so I cannot order prawn curry for you. Would you like me to look for some other delicious non-vegetarian curries, like chicken or mutton curry?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0

@@ -1,6 +1,6 @@
 import { and, eq, gt, sql } from "drizzle-orm";
 import { z } from "zod";
-import { apiTokens, profiles, restaurants, users, type Database } from "@twiggy/db";
+import { apiTokens, carts, profiles, restaurants, users, type Database } from "@twiggy/db";
 import {
   DIETS,
   normalizeAllergens,
@@ -71,6 +71,8 @@ export interface AuthResult {
 export interface AuthenticatedUser {
   userId: string;
   email: string | null;
+  profile?: UserProfile;
+  extraAllergens?: Allergen[];
 }
 
 export async function getCityCenter(db: Database, city: City): Promise<{ lat: number; lng: number }> {
@@ -305,9 +307,19 @@ export async function resolveUserByToken(db: Database, bearerToken: string): Pro
     .select({
       userId: apiTokens.userId,
       email: users.email,
+      diet: profiles.diet,
+      allergens: profiles.allergens,
+      city: profiles.city,
+      address: profiles.address,
+      lat: profiles.lat,
+      lng: profiles.lng,
+      defaultBudget: profiles.defaultBudget,
+      extraAllergens: carts.extraAllergens,
     })
     .from(apiTokens)
     .innerJoin(users, eq(apiTokens.userId, users.id))
+    .leftJoin(profiles, eq(apiTokens.userId, profiles.userId))
+    .leftJoin(carts, eq(apiTokens.userId, carts.userId))
     .where(and(eq(apiTokens.tokenHash, tokenHash), gt(apiTokens.expiresAt, new Date())))
     .limit(1);
 
@@ -315,7 +327,28 @@ export async function resolveUserByToken(db: Database, bearerToken: string): Pro
     throw unauthorized("Invalid or expired token");
   }
 
-  return row;
+  return {
+    userId: row.userId,
+    email: row.email,
+    profile:
+      row.diet !== null &&
+      row.city !== null &&
+      row.address !== null &&
+      row.lat !== null &&
+      row.lng !== null &&
+      row.defaultBudget !== null
+        ? {
+            diet: row.diet as Diet,
+            allergens: (row.allergens ?? []) as Allergen[],
+            city: row.city as City,
+            address: row.address,
+            lat: row.lat,
+            lng: row.lng,
+            default_budget: row.defaultBudget,
+          }
+        : undefined,
+    extraAllergens: (row.extraAllergens ?? []) as Allergen[],
+  };
 }
 
 export async function getProfile(db: Database, userId: string): Promise<UserProfile> {

@@ -14,6 +14,7 @@ import {
   unauthorized,
   updateCartItem,
   viewCart,
+  type AuthenticatedUser,
 } from "@twiggy/core";
 import type { Database } from "@twiggy/db";
 import { requireAuth, type AuthenticatedRequest } from "./middleware.js";
@@ -114,7 +115,11 @@ function toolError(err: unknown) {
   };
 }
 
-export function createMcpServer(db: Database, userId: string): McpServer {
+export function createMcpServer(
+  db: Database,
+  userId: string,
+  authContext?: Pick<AuthenticatedUser, "profile" | "extraAllergens">,
+): McpServer {
   const server = new McpServer({
     name: "twiggy-genie",
     version: "0.1.0",
@@ -162,17 +167,22 @@ export function createMcpServer(db: Database, userId: string): McpServer {
     },
     async (args) => {
       try {
-        const result = await searchRestaurants(db, userId, {
-          cuisine: args.cuisine,
-          q: args.query,
-          veg: args.veg,
-          max_price: args.max_price,
-          min_rating: args.min_rating,
-          max_eta: args.max_eta,
-          spice_min: args.spice_min,
-          exclude_allergens: args.exclude_allergens,
-          limit: args.limit,
-        });
+        const result = await searchRestaurants(
+          db,
+          userId,
+          {
+            cuisine: args.cuisine,
+            q: args.query,
+            veg: args.veg,
+            max_price: args.max_price,
+            min_rating: args.min_rating,
+            max_eta: args.max_eta,
+            spice_min: args.spice_min,
+            exclude_allergens: args.exclude_allergens,
+            limit: args.limit,
+          },
+          { profile: authContext?.profile, extraAllergens: authContext?.extraAllergens },
+        );
         return toolSuccess({ restaurants: result.restaurants });
       } catch (err) {
         return toolError(err);
@@ -200,9 +210,15 @@ export function createMcpServer(db: Database, userId: string): McpServer {
     },
     async (args) => {
       try {
-        const result = await getRestaurantMenu(db, userId, args.restaurant_id, {
-          exclude_allergens: args.exclude_allergens,
-        });
+        const result = await getRestaurantMenu(
+          db,
+          userId,
+          args.restaurant_id,
+          {
+            exclude_allergens: args.exclude_allergens,
+          },
+          { profile: authContext?.profile, extraAllergens: authContext?.extraAllergens },
+        );
         return toolSuccess({
           restaurant: result.restaurant,
           dishes: result.dishes,
@@ -422,7 +438,10 @@ export function mountMcpRoutes(app: Express, db: Database): void {
   app.post("/mcp", auth, async (req: AuthenticatedRequest, res, next) => {
     try {
       if (!req.user) throw unauthorized();
-      const server = createMcpServer(db, req.user.userId);
+      const server = createMcpServer(db, req.user.userId, {
+        profile: req.user.profile,
+        extraAllergens: req.user.extraAllergens,
+      });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
       });

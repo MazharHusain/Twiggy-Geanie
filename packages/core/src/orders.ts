@@ -201,10 +201,15 @@ export async function previewOrder(db: Database, userId: string): Promise<OrderP
     const [restaurant] = await tx
       .select({
         id: restaurants.id,
+        name: restaurants.name,
+        city: restaurants.city,
+        cuisine: restaurants.cuisine,
         lat: restaurants.lat,
         lng: restaurants.lng,
+        rating: restaurants.rating,
         isOpen: restaurants.isOpen,
         openHours: restaurants.openHours,
+        priceBand: restaurants.priceBand,
       })
       .from(restaurants)
       .where(eq(restaurants.id, cartRow.restaurantId))
@@ -245,7 +250,7 @@ export async function previewOrder(db: Database, userId: string): Promise<OrderP
       usedAt: null,
     });
 
-    const cart = await buildCartResponse(tx, userId, profile, cartRow, items);
+    const cart = await buildCartResponse(tx, userId, profile, cartRow, items, restaurant);
 
     return {
       cart,

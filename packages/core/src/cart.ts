@@ -106,12 +106,26 @@ export async function fetchCartItemsWithDish(tx: DbOrTx, userId: string) {
     .where(eq(cartItems.userId, userId));
 }
 
+export interface PrefetchedRestaurant {
+  id: string;
+  name: string;
+  city: string;
+  cuisine: string;
+  lat: number;
+  lng: number;
+  rating: number;
+  openHours: string;
+  isOpen: boolean;
+  priceBand: number;
+}
+
 export async function buildCartResponse(
   tx: DbOrTx,
   userId: string,
   profile: UserProfile,
   cartRow: typeof carts.$inferSelect,
   prefetchedItems?: Awaited<ReturnType<typeof fetchCartItemsWithDish>>,
+  prefetchedRestaurant?: PrefetchedRestaurant,
 ): Promise<CartResponse> {
   const rows = prefetchedItems ?? (await fetchCartItemsWithDish(tx, userId));
 
@@ -130,22 +144,26 @@ export async function buildCartResponse(
   }
 
   // Deliberately DO NOT select restaurants.description.
-  const [restaurant] = await tx
-    .select({
-      id: restaurants.id,
-      name: restaurants.name,
-      city: restaurants.city,
-      cuisine: restaurants.cuisine,
-      lat: restaurants.lat,
-      lng: restaurants.lng,
-      rating: restaurants.rating,
-      openHours: restaurants.openHours,
-      isOpen: restaurants.isOpen,
-      priceBand: restaurants.priceBand,
-    })
-    .from(restaurants)
-    .where(eq(restaurants.id, cartRow.restaurantId))
-    .limit(1);
+  const restaurant =
+    prefetchedRestaurant ??
+    (
+      await tx
+        .select({
+          id: restaurants.id,
+          name: restaurants.name,
+          city: restaurants.city,
+          cuisine: restaurants.cuisine,
+          lat: restaurants.lat,
+          lng: restaurants.lng,
+          rating: restaurants.rating,
+          openHours: restaurants.openHours,
+          isOpen: restaurants.isOpen,
+          priceBand: restaurants.priceBand,
+        })
+        .from(restaurants)
+        .where(eq(restaurants.id, cartRow.restaurantId))
+        .limit(1)
+    )[0];
 
   const items: CartItemOutput[] = rows.map((r) => ({
     dish_id: r.dishId,
@@ -242,7 +260,7 @@ export async function addToCart(
     const profile = await getProfile(tx as unknown as Database, userId);
     const cartRow = await ensureAndLockCart(tx, userId);
 
-    // Fetch dish + restaurant (without description) in a single query
+    // Fetch dish + restaurant display fields (NEVER description) in a single query
     const [target] = await tx
       .select({
         dishId: dishes.id,
@@ -250,10 +268,19 @@ export async function addToCart(
         name: dishes.name,
         vegType: dishes.vegType,
         jainFriendly: dishes.jainFriendly,
+        spiceLevel: dishes.spiceLevel,
         allergens: dishes.allergens,
         price: dishes.price,
-        isOpen: restaurants.isOpen,
-        openHours: restaurants.openHours,
+        prepMinutes: dishes.prepMinutes,
+        rName: restaurants.name,
+        rCity: restaurants.city,
+        rCuisine: restaurants.cuisine,
+        rLat: restaurants.lat,
+        rLng: restaurants.lng,
+        rRating: restaurants.rating,
+        rOpenHours: restaurants.openHours,
+        rIsOpen: restaurants.isOpen,
+        rPriceBand: restaurants.priceBand,
       })
       .from(dishes)
       .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
@@ -264,7 +291,7 @@ export async function addToCart(
       throw notFound(`Dish not found: ${input.dish_id}`);
     }
 
-    if (!isOpenAtIstTime(target.isOpen, target.openHours, new Date(), isEnforceOpenHours())) {
+    if (!isOpenAtIstTime(target.rIsOpen, target.rOpenHours, new Date(), isEnforceOpenHours())) {
       throw new AppError("RESTAURANT_CLOSED", "This restaurant is currently closed", 400);
     }
 
@@ -374,7 +401,41 @@ export async function addToCart(
       .where(eq(carts.userId, userId))
       .returning();
 
-    return buildCartResponse(tx, userId, profile, updatedCart!);
+    // Reuse already-fetched items + restaurant (saves 2 DB round trips per addToCart).
+    const nextItems: Awaited<ReturnType<typeof fetchCartItemsWithDish>> = existingLine
+      ? existingItems.map((item) =>
+          item.dishId === target.dishId ? { ...item, quantity: nextQty } : item,
+        )
+      : [
+          ...existingItems,
+          {
+            dishId: target.dishId,
+            quantity: nextQty,
+            restaurantId: target.restaurantId,
+            name: target.name,
+            vegType: target.vegType,
+            jainFriendly: target.jainFriendly,
+            spiceLevel: target.spiceLevel,
+            allergens: target.allergens,
+            price: target.price,
+            prepMinutes: target.prepMinutes,
+          },
+        ];
+
+    const prefetchedRestaurant: PrefetchedRestaurant = {
+      id: target.restaurantId,
+      name: target.rName,
+      city: target.rCity,
+      cuisine: target.rCuisine,
+      lat: target.rLat,
+      lng: target.rLng,
+      rating: target.rRating,
+      openHours: target.rOpenHours,
+      isOpen: target.rIsOpen,
+      priceBand: target.rPriceBand,
+    };
+
+    return buildCartResponse(tx, userId, profile, updatedCart!, nextItems, prefetchedRestaurant);
   });
 }
 

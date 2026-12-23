@@ -1,7 +1,7 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { carts, dishes, restaurants, type Database } from "@twiggy/db";
-import { getProfile } from "./auth.js";
+import { getProfile, type UserProfile } from "./auth.js";
 import { normalizeAllergens, type Allergen } from "./constants.js";
 import { notFound, validationError } from "./errors.js";
 import {
@@ -78,21 +78,31 @@ export interface MenuResponse {
   hidden_count: number;
 }
 
+export interface CatalogContext {
+  profile?: UserProfile;
+  extraAllergens?: Allergen[];
+}
+
 async function buildBlockedAllergens(
   db: Database,
   userId: string,
   profileAllergens: readonly string[],
   extra?: readonly string[],
+  prefetchedExtraAllergens?: readonly Allergen[],
 ): Promise<Set<Allergen>> {
-  const [cartRow] = await db
-    .select({ extraAllergens: carts.extraAllergens })
-    .from(carts)
-    .where(eq(carts.userId, userId))
-    .limit(1);
+  let cartExtra = prefetchedExtraAllergens;
+  if (cartExtra === undefined) {
+    const [cartRow] = await db
+      .select({ extraAllergens: carts.extraAllergens })
+      .from(carts)
+      .where(eq(carts.userId, userId))
+      .limit(1);
+    cartExtra = (cartRow?.extraAllergens ?? []) as Allergen[];
+  }
 
   const blocked = new Set<Allergen>([
     ...(profileAllergens as Allergen[]),
-    ...((cartRow?.extraAllergens ?? []) as Allergen[]),
+    ...cartExtra,
   ]);
   if (extra && extra.length > 0) {
     for (const a of normalizeAllergens(extra)) {
@@ -106,6 +116,7 @@ export async function searchRestaurants(
   db: Database,
   userId: string,
   rawQuery: unknown,
+  context: CatalogContext = {},
 ): Promise<SearchRestaurantsResponse> {
   const parsed = searchRestaurantsInputSchema.safeParse(rawQuery ?? {});
   if (!parsed.success) {
@@ -113,8 +124,14 @@ export async function searchRestaurants(
   }
   const input = parsed.data;
 
-  const profile = await getProfile(db, userId);
-  const blockedAllergens = await buildBlockedAllergens(db, userId, profile.allergens, input.exclude_allergens);
+  const profile = context.profile ?? (await getProfile(db, userId));
+  const blockedAllergens = await buildBlockedAllergens(
+    db,
+    userId,
+    profile.allergens,
+    input.exclude_allergens,
+    context.extraAllergens,
+  );
   const speedKmph = getDeliveryKmph();
   const enforceHours = isEnforceOpenHours();
   const now = new Date();
@@ -124,55 +141,98 @@ export async function searchRestaurants(
     conditions.push(eq(restaurants.cuisine, input.cuisine));
   }
 
+  // Single JOIN query for open restaurants + their dishes in the user's city.
   // Deliberately DO NOT select restaurants.description (never leaves the database).
-  const candidateRestaurants = await db
+  const joinedRows = await db
     .select({
-      id: restaurants.id,
-      name: restaurants.name,
-      city: restaurants.city,
-      cuisine: restaurants.cuisine,
-      lat: restaurants.lat,
-      lng: restaurants.lng,
-      rating: restaurants.rating,
-      openHours: restaurants.openHours,
-      isOpen: restaurants.isOpen,
-      priceBand: restaurants.priceBand,
+      rId: restaurants.id,
+      rName: restaurants.name,
+      rCity: restaurants.city,
+      rCuisine: restaurants.cuisine,
+      rLat: restaurants.lat,
+      rLng: restaurants.lng,
+      rRating: restaurants.rating,
+      rOpenHours: restaurants.openHours,
+      rIsOpen: restaurants.isOpen,
+      rPriceBand: restaurants.priceBand,
+      dId: dishes.id,
+      dName: dishes.name,
+      dVegType: dishes.vegType,
+      dJainFriendly: dishes.jainFriendly,
+      dSpiceLevel: dishes.spiceLevel,
+      dAllergens: dishes.allergens,
+      dPrice: dishes.price,
+      dPrepMinutes: dishes.prepMinutes,
+      dRating: dishes.rating,
     })
     .from(restaurants)
+    .innerJoin(dishes, eq(dishes.restaurantId, restaurants.id))
     .where(and(...conditions));
 
-  const openRestaurants = candidateRestaurants.filter((r) => {
-    if (!isOpenAtIstTime(r.isOpen, r.openHours, now, enforceHours)) return false;
-    if (input.min_rating !== undefined && r.rating < input.min_rating) return false;
-    return true;
-  });
+  type JoinedRestaurant = {
+    id: string;
+    name: string;
+    city: string;
+    cuisine: string;
+    lat: number;
+    lng: number;
+    rating: number;
+    openHours: string;
+    isOpen: boolean;
+    priceBand: number;
+  };
+  type JoinedDish = {
+    id: string;
+    restaurantId: string;
+    name: string;
+    vegType: string;
+    jainFriendly: boolean;
+    spiceLevel: number;
+    allergens: string[];
+    price: number;
+    prepMinutes: number;
+    rating: number;
+  };
 
-  if (openRestaurants.length === 0) {
-    return { restaurants: [] };
+  const openRestaurantsMap = new Map<string, JoinedRestaurant>();
+  const dishesByRestaurant = new Map<string, JoinedDish[]>();
+
+  for (const row of joinedRows) {
+    if (!openRestaurantsMap.has(row.rId)) {
+      if (!isOpenAtIstTime(row.rIsOpen, row.rOpenHours, now, enforceHours)) continue;
+      if (input.min_rating !== undefined && row.rRating < input.min_rating) continue;
+      openRestaurantsMap.set(row.rId, {
+        id: row.rId,
+        name: row.rName,
+        city: row.rCity,
+        cuisine: row.rCuisine,
+        lat: row.rLat,
+        lng: row.rLng,
+        rating: row.rRating,
+        openHours: row.rOpenHours,
+        isOpen: row.rIsOpen,
+        priceBand: row.rPriceBand,
+      });
+    }
+    const list = dishesByRestaurant.get(row.rId) ?? [];
+    list.push({
+      id: row.dId,
+      restaurantId: row.rId,
+      name: row.dName,
+      vegType: row.dVegType,
+      jainFriendly: row.dJainFriendly,
+      spiceLevel: row.dSpiceLevel,
+      allergens: row.dAllergens,
+      price: row.dPrice,
+      prepMinutes: row.dPrepMinutes,
+      rating: row.dRating,
+    });
+    dishesByRestaurant.set(row.rId, list);
   }
 
-  const restaurantIds = openRestaurants.map((r) => r.id);
-  const allDishes = await db
-    .select({
-      id: dishes.id,
-      restaurantId: dishes.restaurantId,
-      name: dishes.name,
-      vegType: dishes.vegType,
-      jainFriendly: dishes.jainFriendly,
-      spiceLevel: dishes.spiceLevel,
-      allergens: dishes.allergens,
-      price: dishes.price,
-      prepMinutes: dishes.prepMinutes,
-      rating: dishes.rating,
-    })
-    .from(dishes)
-    .where(inArray(dishes.restaurantId, restaurantIds));
-
-  const dishesByRestaurant = new Map<string, typeof allDishes>();
-  for (const dish of allDishes) {
-    const list = dishesByRestaurant.get(dish.restaurantId) ?? [];
-    list.push(dish);
-    dishesByRestaurant.set(dish.restaurantId, list);
+  const openRestaurants = [...openRestaurantsMap.values()];
+  if (openRestaurants.length === 0) {
+    return { restaurants: [] };
   }
 
   const needle = input.q?.toLowerCase();
@@ -242,6 +302,7 @@ export async function getRestaurantMenu(
   userId: string,
   restaurantId: string,
   rawQuery: unknown = {},
+  context: CatalogContext = {},
 ): Promise<MenuResponse> {
   const parsed = menuInputSchema.safeParse(rawQuery ?? {});
   if (!parsed.success) {
@@ -249,8 +310,14 @@ export async function getRestaurantMenu(
   }
   const input = parsed.data;
 
-  const profile = await getProfile(db, userId);
-  const blockedAllergens = await buildBlockedAllergens(db, userId, profile.allergens, input.exclude_allergens);
+  const profile = context.profile ?? (await getProfile(db, userId));
+  const blockedAllergens = await buildBlockedAllergens(
+    db,
+    userId,
+    profile.allergens,
+    input.exclude_allergens,
+    context.extraAllergens,
+  );
   const speedKmph = getDeliveryKmph();
 
   // Deliberately DO NOT select restaurants.description (never leaves the database).

@@ -104,7 +104,7 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
     app.get("/api/profile", auth, async (req: AuthenticatedRequest, res, next) => {
       try {
         if (!req.user) throw unauthorized();
-        const profile = await getProfile(db, req.user.userId);
+        const profile = req.user.profile ?? (await getProfile(db, req.user.userId));
         res.json({ profile });
       } catch (err) {
         next(err);
@@ -124,7 +124,10 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
     app.get("/api/restaurants", auth, async (req: AuthenticatedRequest, res, next) => {
       try {
         if (!req.user) throw unauthorized();
-        const result = await searchRestaurants(db, req.user.userId, req.query);
+        const result = await searchRestaurants(db, req.user.userId, req.query, {
+          profile: req.user.profile,
+          extraAllergens: req.user.extraAllergens,
+        });
         res.json(result);
       } catch (err) {
         next(err);
@@ -135,7 +138,10 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
       try {
         if (!req.user) throw unauthorized();
         const restaurantId = String(req.params.id ?? "");
-        const result = await getRestaurantMenu(db, req.user.userId, restaurantId, req.query);
+        const result = await getRestaurantMenu(db, req.user.userId, restaurantId, req.query, {
+          profile: req.user.profile,
+          extraAllergens: req.user.extraAllergens,
+        });
         res.json(result);
       } catch (err) {
         next(err);
@@ -345,7 +351,7 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
         res.setHeader("X-Accel-Buffering", "no");
         res.flushHeaders();
 
-        const profile = await getProfile(db, req.user.userId);
+        const profile = req.user.profile ?? (await getProfile(db, req.user.userId));
         const caller = await createMcpClientCaller(getLocalMcpUrl(req), token);
         try {
           await runAgentTurn({
