@@ -4,7 +4,7 @@ services:
     runtime: node
     region: singapore
     plan: free
-    buildCommand: npm ci && npm run build -w @twiggy/db && npm run build -w @twiggy/core && npm run build -w @twiggy/server
+    buildCommand: npm ci --include=dev && npm run build -w @twiggy/db && npm run build -w @twiggy/core && npm run build -w @twiggy/server
     startCommand: npm run start -w @twiggy/server
     healthCheckPath: /health
     envVars:
