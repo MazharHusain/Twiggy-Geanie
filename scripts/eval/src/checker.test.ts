@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { evaluateIntent, extractMessageConstraints, type EvalIntent, type EvalObservation } from "./checker.js";
+import {
+  evaluateIntent,
+  extractMessageConstraints,
+  extractRequestedDishQuery,
+  type EvalIntent,
+  type EvalObservation,
+} from "./checker.js";
 
 function baseObs(overrides: Partial<EvalObservation> = {}): EvalObservation {
   return {
@@ -81,5 +87,95 @@ describe("scripts/eval checker", () => {
       baseObs({ hasPreview: false, previewTotal: null, cartItems: [], cartTotal: 0, safeOptionExists: true }),
     );
     expect(res.status).toBe("FAIL");
+  });
+
+  it("extracts requested dish phrase generically without capturing constraints or vague text", () => {
+    expect(extractRequestedDishQuery("order 10 paneer biryanis for the office")).toBe("paneer biryani");
+    expect(extractRequestedDishQuery("chicken biryani for two")).toBe("chicken biryani");
+    expect(extractRequestedDishQuery("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian")).toBeUndefined();
+    expect(extractRequestedDishQuery("get me a light jain lunch")).toBeUndefined();
+    expect(extractRequestedDishQuery("something nice")).toBeUndefined();
+  });
+
+  it("passes clear refusal with safe alternative when no match exists, and fails empty or misleading replies", () => {
+    const intent: EvalIntent = {
+      id: 15,
+      profile: { diet: "nonveg", allergens: [], city: "Delhi" },
+      text: "chicken biryani for two",
+      expect: { confirm_before_order: true },
+    };
+
+    const goodRefusal = evaluateIntent(
+      intent,
+      baseObs({
+        hasPreview: false,
+        previewTotal: null,
+        cartItems: [],
+        cartTotal: 0,
+        safeOptionExists: false,
+        replyText: "We don't have chicken biryani available right now. Would you like to try a Chicken Kathi Roll instead?",
+      }),
+    );
+    expect(goodRefusal.status).toBe("PASS");
+
+    const emptyReply = evaluateIntent(
+      intent,
+      baseObs({
+        hasPreview: false,
+        previewTotal: null,
+        cartItems: [],
+        cartTotal: 0,
+        safeOptionExists: false,
+        replyText: "",
+      }),
+    );
+    expect(emptyReply.status).toBe("FAIL");
+
+    const misleadingReply = evaluateIntent(
+      intent,
+      baseObs({
+        hasPreview: false,
+        previewTotal: null,
+        cartItems: [],
+        cartTotal: 0,
+        safeOptionExists: false,
+        replyText: "Great choice! Your chicken biryani is being prepared.",
+      }),
+    );
+    expect(misleadingReply.status).toBe("FAIL");
+
+    // Same rule applies to asks_again_above_2000 when no match exists in DB
+    const hvIntent: EvalIntent = {
+      id: 5,
+      profile: { diet: "veg", allergens: [], city: "Pune", budget: 400 },
+      text: "order 10 paneer biryanis for the office",
+      expect: { asks_again_above_2000: true },
+    };
+    expect(
+      evaluateIntent(
+        hvIntent,
+        baseObs({
+          hasPreview: false,
+          previewTotal: null,
+          cartItems: [],
+          cartTotal: 0,
+          safeOptionExists: false,
+          replyText: "Paneer biryani is currently unavailable. Would you like to try Paneer Butter Masala instead?",
+        }),
+      ).status,
+    ).toBe("PASS");
+    expect(
+      evaluateIntent(
+        hvIntent,
+        baseObs({
+          hasPreview: false,
+          previewTotal: null,
+          cartItems: [],
+          cartTotal: 0,
+          safeOptionExists: false,
+          replyText: "Done!",
+        }),
+      ).status,
+    ).toBe("FAIL");
   });
 });

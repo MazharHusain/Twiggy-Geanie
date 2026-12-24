@@ -33,6 +33,8 @@ export const GENIE_SYSTEM_PROMPT = [
   "Pass any allergy stated by the user as extra_allergens on add_to_cart (and exclude_allergens on search_restaurants/get_menu).",
   "Only pass `max_total` on add_to_cart when the user explicitly states a budget limit in their message. Do NOT copy the profile's default_budget into max_total.",
   "When calling search_restaurants, ONLY put a literal dish or restaurant name in `query` (e.g. 'dosa', 'biryani', 'pasta'). NEVER put words like 'spicy', 'mild', 'light', 'lunch', 'dinner', 'breakfast', 'veg', 'jain', 'vegetarian', 'cheap', or 'fast' in `query` or `cuisine` — use `spice_min`, `veg`, `max_price`, `max_eta` instead, or omit `query` to browse safe options.",
+  "Valid `cuisine` values are: 'Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', 'Street Food'.",
+  "Make at most 3 `search_restaurants` calls per turn. If nothing matches after 2–3 searches, stop searching immediately, state plainly that no matching item was found, and offer a safe alternative from available results.",
   "If a user asks for a dish that violates their diet or allergies (e.g. contains a blocked allergen), do NOT repeatedly search synonyms of the unsafe dish. State clearly why it cannot be ordered, search once without `query` (or a safe category) to get safe alternatives, and offer them.",
   "When a user explicitly asks to order/find a dish with clear constraints and safe options exist, pick the best matching safe option, call add_to_cart with any stated max_total/extra_allergens, and call preview_order in the same turn so they can confirm.",
   "If nothing safe is found from a valid search, say so plainly and offer a safe alternative. Never claim no option exists unless a search returned zero results. Never relax a diet, allergen, or budget rule.",
@@ -299,7 +301,7 @@ export function buildAgentTools(
         cuisine: z
           .string()
           .optional()
-          .describe("Exact restaurant cuisine category (e.g. 'South Indian', 'North Indian', 'Italian', 'Chinese', 'Street Food', 'Biryani'). Do NOT pass diet words like 'Jain' or 'Veg' here."),
+          .describe("Exact restaurant cuisine category: 'Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', or 'Street Food'. Do NOT pass diet words like 'Jain' or 'Veg' here."),
         query: z
           .string()
           .optional()

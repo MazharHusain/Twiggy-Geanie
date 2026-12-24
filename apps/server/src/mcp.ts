@@ -139,7 +139,7 @@ export function createMcpServer(
           .trim()
           .max(100)
           .optional()
-          .describe("Exact restaurant cuisine category (e.g. 'South Indian', 'North Indian', 'Italian', 'Chinese', 'Street Food', 'Biryani'). Do NOT pass diet words like 'Jain' or 'Veg' here."),
+          .describe("Exact restaurant cuisine category: 'Biryani', 'Chinese', 'Desserts', 'Healthy', 'North Indian', 'Seafood', 'South Indian', or 'Street Food'. Do NOT pass diet words like 'Jain' or 'Veg' here."),
         query: z
           .string()
           .trim()

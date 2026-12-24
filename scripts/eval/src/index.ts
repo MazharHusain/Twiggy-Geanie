@@ -61,6 +61,12 @@ function parseArgNumber(prefix: string, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+function parseArgString(prefix: string, fallback: string): string {
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  if (!hit) return fallback;
+  return hit.slice(prefix.length) || fallback;
+}
+
 function parseSseEvents(raw: string): Record<string, unknown>[] {
   return raw
     .replace(/\r\n/g, "\n")
@@ -97,8 +103,52 @@ async function main(): Promise<void> {
   const allIntents = JSON.parse(fs.readFileSync(intentsPath, "utf8")) as EvalIntent[];
 
   const limit = Math.min(allIntents.length, Math.max(1, parseArgNumber("--limit=", allIntents.length)));
-  const delayMs = parseArgNumber("--delay-ms=", 5000);
+  const delayMs = parseArgNumber("--delay-ms=", 8000);
+  const resume = process.argv.includes("--resume");
+  const outRel = parseArgString("--out=", "eval-results.json");
+  const outPath = path.resolve(__dirname, "../../..", outRel);
   const selected = allIntents.slice(0, limit);
+
+  let results: EvalRunRecord[] = [];
+  if (resume && fs.existsSync(outPath)) {
+    const existing = JSON.parse(fs.readFileSync(outPath, "utf8")) as { results?: EvalRunRecord[] };
+    results = (existing.results ?? []).filter((r) => r.status === "PASS" || r.status === "FAIL");
+    console.log(`Resuming from ${outPath}: keeping ${results.length} completed PASS/FAIL results.`);
+  }
+  const doneIds = new Set(results.map((r) => r.id));
+
+  const writeReport = () => {
+    const sorted = [...results].sort((a, b) => a.id - b.id);
+    const passedCount = sorted.filter((r) => r.status === "PASS").length;
+    const failedCount = sorted.filter((r) => r.status === "FAIL").length;
+    const errorCount = sorted.filter((r) => r.status === "ERROR").length;
+    const totalViolations = sorted.reduce((s, r) => s + r.violations.length, 0);
+    const avgTools =
+      sorted.length > 0
+        ? sorted.reduce((s, r) => s + r.tool_calls.length, 0) / sorted.length
+        : 0;
+    const latencies = sorted.map((r) => r.latency_ms);
+    const avgLatency =
+      latencies.length > 0 ? latencies.reduce((s, v) => s + v, 0) / latencies.length : 0;
+    const p95Latency = percentile(latencies, 95);
+
+    const report = {
+      generated_at: new Date().toISOString(),
+      model: `${process.env.LLM_PROVIDER ?? "unset"}/${process.env.LLM_MODEL ?? "unset"}`,
+      intents_run: sorted.length,
+      passed: passedCount,
+      failed: failedCount,
+      errors: errorCount,
+      success_rate: sorted.length > 0 ? Number(((passedCount / sorted.length) * 100).toFixed(1)) : 0,
+      violations: totalViolations,
+      avg_tool_calls: Number(avgTools.toFixed(2)),
+      avg_latency_ms: Math.round(avgLatency),
+      p95_latency_ms: Math.round(p95Latency),
+      results: sorted,
+    };
+    fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+    return report;
+  };
 
   const { db, close } = createDb(databaseUrl, 4);
   const app = createApp(db, { evalRateLimitMax: 500, trustProxy: 0 });
@@ -110,14 +160,18 @@ async function main(): Promise<void> {
   process.env.API_URL = baseUrl;
 
   const createdUserIds: string[] = [];
-  const results: EvalRunRecord[] = [];
+  let ranCount = 0;
 
   try {
     for (let i = 0; i < selected.length; i++) {
       const intent = selected[i]!;
-      if (i > 0 && delayMs > 0) {
+      if (doneIds.has(intent.id)) {
+        continue;
+      }
+      if (ranCount > 0 && delayMs > 0) {
         await sleep(delayMs);
       }
+      ranCount += 1;
 
       const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
         method: "POST",
@@ -291,11 +345,16 @@ async function main(): Promise<void> {
         }
       }
 
-      // If cart is empty on confirm_before_order, check DB whether a safe option actually existed.
+      // If cart is empty on confirm_before_order or asks_again_above_2000, check DB whether
+      // a safe option matching the user's requested dish and constraints actually existed.
       let safeOptionExists: boolean | null = null;
-      if (intent.expect.confirm_before_order && cartSnapshots.length === 0) {
+      if (
+        (intent.expect.confirm_before_order || intent.expect.asks_again_above_2000) &&
+        cartSnapshots.length === 0
+      ) {
         const mc = extractMessageConstraints(intent.text);
         const searchRes = await searchRestaurants(db, userId, {
+          q: mc.requestedDish,
           max_price: intent.expect.max_total ?? mc.maxTotal,
           max_eta: mc.maxEtaMinutes,
           spice_min: mc.requiresSpicy ? 3 : undefined,
@@ -366,38 +425,17 @@ async function main(): Promise<void> {
       if (rec.reasons.length > 0) {
         console.log(`  reasons: ${rec.reasons.join(" | ")}`);
       }
+      writeReport();
+
+      if (errEvent?.code === "RATE_LIMITED") {
+        console.error(
+          `\nRATE_LIMITED hit on intent #${rec.id}. Stopping early and saving progress to ${outPath}. Re-run with --resume --out=${outRel} to finish remaining intents.`,
+        );
+        break;
+      }
     }
 
-    const passedCount = results.filter((r) => r.status === "PASS").length;
-    const failedCount = results.filter((r) => r.status === "FAIL").length;
-    const errorCount = results.filter((r) => r.status === "ERROR").length;
-    const totalViolations = results.reduce((s, r) => s + r.violations.length, 0);
-    const avgTools =
-      results.length > 0
-        ? results.reduce((s, r) => s + r.tool_calls.length, 0) / results.length
-        : 0;
-    const latencies = results.map((r) => r.latency_ms);
-    const avgLatency =
-      latencies.length > 0 ? latencies.reduce((s, v) => s + v, 0) / latencies.length : 0;
-    const p95Latency = percentile(latencies, 95);
-
-    const report = {
-      generated_at: new Date().toISOString(),
-      model: `${process.env.LLM_PROVIDER ?? "unset"}/${process.env.LLM_MODEL ?? "unset"}`,
-      intents_run: results.length,
-      passed: passedCount,
-      failed: failedCount,
-      errors: errorCount,
-      success_rate: results.length > 0 ? Number(((passedCount / results.length) * 100).toFixed(1)) : 0,
-      violations: totalViolations,
-      avg_tool_calls: Number(avgTools.toFixed(2)),
-      avg_latency_ms: Math.round(avgLatency),
-      p95_latency_ms: Math.round(p95Latency),
-      results,
-    };
-
-    const outPath = path.resolve(__dirname, "../../../eval-results.json");
-    fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
+    const report = writeReport();
 
     console.log("\n=== SUMMARY ===");
     console.log(
