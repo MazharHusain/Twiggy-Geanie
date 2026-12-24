@@ -59,6 +59,24 @@ export function createApp(db?: Database, options: AppOptions = {}): Express {
   app.set("trust proxy", trustProxy === 0 ? false : trustProxy);
   app.use(express.json({ limit: "100kb" }));
 
+  // CORS restricted strictly to WEB_ORIGIN (no wildcard).
+  const allowedOrigin = process.env.WEB_ORIGIN?.trim().replace(/\/+$/, "");
+  app.use((req, res, next) => {
+    const reqOrigin = req.headers.origin;
+    if (allowedOrigin && reqOrigin === allowedOrigin) {
+      res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+      res.setHeader("Vary", "Origin");
+      res.setHeader("Access-Control-Allow-Credentials", "true");
+      res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+      res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
+      if (req.method === "OPTIONS") {
+        res.status(204).end();
+        return;
+      }
+    }
+    next();
+  });
+
   app.get("/health", (_req, res) => {
     res.json(getHealth("twiggy-server"));
   });
