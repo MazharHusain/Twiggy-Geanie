@@ -154,7 +154,7 @@ export default function OrdersPage() {
         <div className="card empty-state">
           <h2 style={{ margin: "0 0 8px", fontSize: "1.15rem" }}>No orders yet</h2>
           <p className="muted" style={{ margin: "0 0 16px" }}>
-            Once you place an order through Genie or MCP, it will appear here.
+            Once you place an order with Genie, it will appear here.
           </p>
           <Link href="/profile" className="btn btn-secondary">
             Check your profile

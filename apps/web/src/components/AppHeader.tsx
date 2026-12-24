@@ -4,12 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function AppHeader() {
+export function AppHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
-
-  const isAuthPage = pathname === "/login" || pathname === "/signup";
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -33,16 +31,7 @@ export function AppHeader() {
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          {isAuthPage ? (
-            <>
-              <Link href="/login" className={`nav-link ${pathname === "/login" ? "active" : ""}`}>
-                Log in
-              </Link>
-              <Link href="/signup" className={`nav-link ${pathname === "/signup" ? "active" : ""}`}>
-                Sign up
-              </Link>
-            </>
-          ) : (
+          {isLoggedIn ? (
             <>
               <Link href="/chat" className={`nav-link ${pathname === "/chat" ? "active" : ""}`}>
                 Chat
@@ -61,6 +50,15 @@ export function AppHeader() {
               >
                 {loggingOut ? "Signing out..." : "Log out"}
               </button>
+            </>
+          ) : (
+            <>
+              <Link href="/login" className={`nav-link ${pathname === "/login" ? "active" : ""}`}>
+                Log in
+              </Link>
+              <Link href="/signup" className={`nav-link ${pathname === "/signup" ? "active" : ""}`}>
+                Create account
+              </Link>
             </>
           )}
         </nav>

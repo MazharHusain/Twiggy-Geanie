@@ -11,6 +11,8 @@ import {
   type PendingPreview,
   type ToolTraceEntry,
 } from "@/lib/constants";
+import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { getFriendlyToolLabel } from "@/lib/markdown";
 import { readSseStream } from "@/lib/sse";
 
 interface ChatMessage {
@@ -438,7 +440,7 @@ export default function ChatPage() {
           <div>
             <strong style={{ fontSize: "1.02rem" }}>Genie Chat</strong>
             <div className="muted" style={{ fontSize: "0.82rem" }}>
-              AI assistant over MCP · nothing ordered without your confirmation
+              Your food ordering assistant · nothing is ordered without your confirmation
             </div>
           </div>
           <button
@@ -475,24 +477,45 @@ export default function ChatPage() {
             messages.map((msg) => (
               <div key={msg.id} className={`msg-row ${msg.role}`}>
                 {msg.toolCalls.length > 0 && (
-                  <details className="tool-trace">
-                    <summary>
-                      {msg.toolCalls.length} tool call{msg.toolCalls.length === 1 ? "" : "s"}
-                    </summary>
-                    <div className="tool-trace-list">
+                  <div className="tool-steps">
+                    <ul className="tool-steps-list">
                       {msg.toolCalls.map((tc, idx) => (
-                        <div key={`${tc.name}-${idx}`} className="tool-trace-item">
-                          <code>{tc.name}</code>
-                          {tc.isError && <span className="tool-trace-err">error</span>}
-                          <pre className="tool-trace-args">{JSON.stringify(tc.args)}</pre>
-                        </div>
+                        <li
+                          key={`${tc.name}-${idx}`}
+                          className={`tool-step ${tc.isError ? "tool-step-err" : ""}`}
+                        >
+                          <span className="tool-step-dot" aria-hidden="true" />
+                          <span>{getFriendlyToolLabel(tc.name, tc.args, tc.isError)}</span>
+                        </li>
                       ))}
-                    </div>
-                  </details>
+                    </ul>
+                    <details className="tool-details">
+                      <summary>Technical details</summary>
+                      <div className="tool-trace-list">
+                        {msg.toolCalls.map((tc, idx) => (
+                          <div key={`raw-${tc.name}-${idx}`} className="tool-trace-item">
+                            <code>{tc.name}</code>
+                            {tc.isError && <span className="tool-trace-err">error</span>}
+                            <pre className="tool-trace-args">{JSON.stringify(tc.args)}</pre>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  </div>
                 )}
 
                 <div className="msg-bubble">
-                  {msg.text || (msg.streaming ? <span className="typing-dot">Thinking...</span> : "")}
+                  {msg.text ? (
+                    msg.role === "assistant" ? (
+                      <SafeMarkdown text={msg.text} />
+                    ) : (
+                      msg.text
+                    )
+                  ) : msg.streaming ? (
+                    <span className="typing-dot">Thinking...</span>
+                  ) : (
+                    ""
+                  )}
                 </div>
               </div>
             ))
@@ -616,7 +639,7 @@ export default function ChatPage() {
                   onChange={(e) => setHighValueChecked(e.target.checked)}
                 />
                 <span>
-                  I explicitly confirm this high-value order of <strong>₹{preview.total}</strong> (above ₹2,000).
+                  Yes, I&apos;m happy to place this order of <strong>₹{preview.total}</strong> (above ₹2,000).
                 </span>
               </label>
             )}
@@ -629,7 +652,7 @@ export default function ChatPage() {
                   onChange={(e) => setOverBudgetChecked(e.target.checked)}
                 />
                 <span>
-                  I explicitly confirm exceeding my default budget for this order (<strong>₹{preview.total}</strong>).
+                  Yes, I&apos;m happy to go over my usual budget for this order (<strong>₹{preview.total}</strong>).
                 </span>
               </label>
             )}

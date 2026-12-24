@@ -133,7 +133,7 @@ export default function ProfilePage() {
     <section className="card" style={{ maxWidth: 640, margin: "0 auto" }}>
       <h1 className="page-title">Your profile</h1>
       <p className="page-subtitle">
-        These rules are enforced in server code on every search, cart update, and order.
+        We automatically apply these preferences to every search, cart, and order.
       </p>
 
       {error && (
