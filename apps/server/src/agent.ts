@@ -47,6 +47,12 @@ export interface AgentTiming {
   llm_ms: number;
 }
 
+export interface AgentTokenUsage {
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+}
+
 export interface AgentUserContext {
   diet: string;
   allergens: string[];
@@ -88,6 +94,7 @@ export type AgentEvent =
       pending_preview: PendingPreview | null;
       tool_calls: AgentToolTrace[];
       timing?: AgentTiming;
+      usage?: AgentTokenUsage;
     };
 
 export interface UserChatSession {
@@ -576,10 +583,15 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
   };
 
   let lastErr: unknown;
+  let lastUsage: AgentTokenUsage = { input_tokens: 0, output_tokens: 0, total_tokens: 0 };
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     let fullText = "";
+    let stepInputTokens = 0;
+    let stepOutputTokens = 0;
+    let stepTotalTokens = 0;
+    let finalUsage: AgentTokenUsage | undefined;
 
     try {
       const result = streamText({
@@ -601,8 +613,27 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
         if (part.type === "text-delta") {
           fullText += part.text;
           onEvent({ type: "text_delta", text: part.text });
+        } else if (part.type === "finish-step") {
+          const u = part.usage;
+          const inTok = typeof u?.inputTokens === "number" ? u.inputTokens : 0;
+          const outTok = typeof u?.outputTokens === "number" ? u.outputTokens : 0;
+          const totTok = typeof u?.totalTokens === "number" ? u.totalTokens : inTok + outTok;
+          stepInputTokens += inTok;
+          stepOutputTokens += outTok;
+          stepTotalTokens += totTok;
         } else if (part.type === "finish") {
           finishReason = part.finishReason;
+          const u = part.totalUsage;
+          if (u) {
+            const inTok = typeof u.inputTokens === "number" ? u.inputTokens : stepInputTokens;
+            const outTok = typeof u.outputTokens === "number" ? u.outputTokens : stepOutputTokens;
+            const totTok = typeof u.totalTokens === "number" ? u.totalTokens : inTok + outTok;
+            finalUsage = {
+              input_tokens: inTok,
+              output_tokens: outTok,
+              total_tokens: totTok,
+            };
+          }
         } else if (part.type === "error") {
           streamErr = part.error;
           break;
@@ -610,6 +641,13 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
       }
 
       clearTimeout(timer);
+      const usage: AgentTokenUsage = finalUsage ?? {
+        input_tokens: stepInputTokens,
+        output_tokens: stepOutputTokens,
+        total_tokens: stepTotalTokens,
+      };
+      lastUsage = usage;
+
       if (streamErr !== null) {
         throw streamErr;
       }
@@ -630,6 +668,7 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
           pending_preview: session.pendingPreview,
           tool_calls: trace,
           timing: buildTiming(),
+          usage,
         });
         return;
       }
@@ -641,10 +680,16 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
         pending_preview: session.pendingPreview,
         tool_calls: trace,
         timing: buildTiming(),
+        usage,
       });
       return;
     } catch (err) {
       clearTimeout(timer);
+      lastUsage = finalUsage ?? {
+        input_tokens: stepInputTokens,
+        output_tokens: stepOutputTokens,
+        total_tokens: stepTotalTokens,
+      };
       lastErr = err;
       // Do not retry rate limit errors, after streaming text, or after any tool call has already executed
       // (retrying after a mutating tool like add_to_cart would duplicate it).
@@ -662,5 +707,6 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
     pending_preview: session.pendingPreview,
     tool_calls: trace,
     timing: buildTiming(),
+    usage: lastUsage,
   });
 }

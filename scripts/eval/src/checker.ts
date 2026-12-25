@@ -369,3 +369,34 @@ export function percentile(values: number[], p: number): number {
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
   return sorted[idx]!;
 }
+
+export interface TokenCostPricing {
+  inputCostPerM: number;
+  outputCostPerM: number;
+}
+
+export function parseTokenCostPricing(
+  rawInputCostPerM = process.env.LLM_INPUT_COST_PER_M,
+  rawOutputCostPerM = process.env.LLM_OUTPUT_COST_PER_M,
+): TokenCostPricing | null {
+  const inStr = rawInputCostPerM?.trim() ?? "";
+  const outStr = rawOutputCostPerM?.trim() ?? "";
+  if (!inStr || !outStr) return null;
+  const inputCostPerM = Number(inStr);
+  const outputCostPerM = Number(outStr);
+  if (!Number.isFinite(inputCostPerM) || !Number.isFinite(outputCostPerM)) return null;
+  if (inputCostPerM < 0 || outputCostPerM < 0) return null;
+  return { inputCostPerM, outputCostPerM };
+}
+
+export function calculateTokenCostUsd(
+  inputTokens: number,
+  outputTokens: number,
+  pricing: TokenCostPricing | null,
+): number | "not configured" {
+  if (!pricing) return "not configured";
+  const cost =
+    (inputTokens / 1_000_000) * pricing.inputCostPerM +
+    (outputTokens / 1_000_000) * pricing.outputCostPerM;
+  return Number(cost.toFixed(6));
+}

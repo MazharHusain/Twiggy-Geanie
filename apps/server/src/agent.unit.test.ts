@@ -304,4 +304,73 @@ describe("Genie agent unit tests (mocked LLM)", () => {
     const tools = buildAgentTools(caller, sessions.get("user-desc"), [], () => {});
     expect(tools.search_restaurants?.description).toMatch(/omit `query`/i);
   });
+
+  it("accumulates token usage across all tool-loop steps", async () => {
+    let callIdx = 0;
+    const multiStepModel = new MockLanguageModelV4({
+      doStream: async () => {
+        callIdx += 1;
+        if (callIdx === 1) {
+          return {
+            stream: simulateReadableStream({
+              chunks: [
+                {
+                  type: "tool-call",
+                  toolCallId: "tc-1",
+                  toolName: "view_cart",
+                  input: "{}",
+                },
+                {
+                  type: "finish",
+                  finishReason: { unified: "tool-calls", raw: "tool_calls" },
+                  usage: {
+                    inputTokens: { total: 100, noCache: 100, cacheRead: undefined, cacheWrite: undefined },
+                    outputTokens: { total: 20, text: 20, reasoning: undefined },
+                  },
+                },
+              ],
+            }),
+          };
+        }
+        return {
+          stream: simulateReadableStream({
+            chunks: [
+              { type: "text-start", id: "t1" },
+              { type: "text-delta", id: "t1", delta: "Your cart is empty." },
+              { type: "text-end", id: "t1" },
+              {
+                type: "finish",
+                finishReason: { unified: "stop", raw: "stop" },
+                usage: {
+                  inputTokens: { total: 150, noCache: 150, cacheRead: undefined, cacheWrite: undefined },
+                  outputTokens: { total: 30, text: 30, reasoning: undefined },
+                },
+              },
+            ],
+          }),
+        };
+      },
+    });
+
+    const sessions = new AgentSessionStore();
+    const caller = makeMockCaller(async () => ({ data: { items: [] }, isError: false }));
+    const events: AgentEvent[] = [];
+
+    await runAgentTurn({
+      userId: "user-usage",
+      message: "view cart",
+      sessions,
+      caller,
+      model: multiStepModel,
+      onEvent: (e) => events.push(e),
+    });
+
+    const done = events.find((e) => e.type === "done") as Extract<AgentEvent, { type: "done" }> | undefined;
+    expect(done).toBeDefined();
+    expect(done!.usage).toEqual({
+      input_tokens: 250,
+      output_tokens: 50,
+      total_tokens: 300,
+    });
+  });
 });

@@ -26,8 +26,10 @@ import {
 } from "@twiggy/db";
 import { createApp } from "../../../apps/server/dist/index.js";
 import {
+  calculateTokenCostUsd,
   evaluateIntent,
   extractMessageConstraints,
+  parseTokenCostPricing,
   percentile,
   type CheckResult,
   type DbDishSnapshot,
@@ -48,6 +50,10 @@ interface EvalRunRecord {
   latency_ms: number;
   tool_ms: number;
   llm_ms: number;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  cost_usd: number | "not configured";
   reply_preview: string;
   cart_total: number;
   cart_eta_minutes: number | null;
@@ -117,6 +123,8 @@ async function main(): Promise<void> {
   }
   const doneIds = new Set(results.map((r) => r.id));
 
+  const pricing = parseTokenCostPricing();
+
   const writeReport = () => {
     const sorted = [...results].sort((a, b) => a.id - b.id);
     const passedCount = sorted.filter((r) => r.status === "PASS").length;
@@ -131,6 +139,14 @@ async function main(): Promise<void> {
     const avgLatency =
       latencies.length > 0 ? latencies.reduce((s, v) => s + v, 0) / latencies.length : 0;
     const p95Latency = percentile(latencies, 95);
+    const totalInputTokens = sorted.reduce((s, r) => s + (r.input_tokens ?? 0), 0);
+    const totalOutputTokens = sorted.reduce((s, r) => s + (r.output_tokens ?? 0), 0);
+    const totalTokens = sorted.reduce((s, r) => s + (r.total_tokens ?? 0), 0);
+    const totalCostUsd = calculateTokenCostUsd(totalInputTokens, totalOutputTokens, pricing);
+    const avgCostUsd =
+      pricing && sorted.length > 0 && typeof totalCostUsd === "number"
+        ? Number((totalCostUsd / sorted.length).toFixed(6))
+        : "not configured";
 
     const report = {
       generated_at: new Date().toISOString(),
@@ -144,6 +160,12 @@ async function main(): Promise<void> {
       avg_tool_calls: Number(avgTools.toFixed(2)),
       avg_latency_ms: Math.round(avgLatency),
       p95_latency_ms: Math.round(p95Latency),
+      total_input_tokens: totalInputTokens,
+      total_output_tokens: totalOutputTokens,
+      total_tokens: totalTokens,
+      avg_tokens_per_intent: sorted.length > 0 ? Math.round(totalTokens / sorted.length) : 0,
+      cost_usd: totalCostUsd,
+      avg_cost_usd: avgCostUsd,
       results: sorted,
     };
     fs.writeFileSync(outPath, JSON.stringify(report, null, 2));
@@ -196,6 +218,10 @@ async function main(): Promise<void> {
           latency_ms: 0,
           tool_ms: 0,
           llm_ms: 0,
+          input_tokens: 0,
+          output_tokens: 0,
+          total_tokens: 0,
+          cost_usd: pricing ? 0 : "not configured",
           reply_preview: "",
           cart_total: 0,
           cart_eta_minutes: null,
@@ -254,6 +280,7 @@ async function main(): Promise<void> {
             } | null;
             tool_calls?: { name: string; args: Record<string, unknown>; isError: boolean; duration_ms?: number }[];
             timing?: { total_ms?: number; tool_ms?: number; llm_ms?: number };
+            usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number };
           }
         | undefined;
 
@@ -389,6 +416,11 @@ async function main(): Promise<void> {
         (doneEvent?.tool_calls ?? []).reduce((s, t) => s + (t.duration_ms ?? 0), 0);
       const llmMs = doneEvent?.timing?.llm_ms ?? Math.max(0, latencyMs - toolMs);
 
+      const inputTokens = doneEvent?.usage?.input_tokens ?? 0;
+      const outputTokens = doneEvent?.usage?.output_tokens ?? 0;
+      const totalTokens = doneEvent?.usage?.total_tokens ?? inputTokens + outputTokens;
+      const costUsd = calculateTokenCostUsd(inputTokens, outputTokens, pricing);
+
       const rec: EvalRunRecord = {
         id: intent.id,
         text: intent.text,
@@ -405,6 +437,10 @@ async function main(): Promise<void> {
         latency_ms: latencyMs,
         tool_ms: toolMs,
         llm_ms: llmMs,
+        input_tokens: inputTokens,
+        output_tokens: outputTokens,
+        total_tokens: totalTokens,
+        cost_usd: costUsd,
         reply_preview: (doneEvent?.text ?? "").replace(/\s+/g, " ").slice(0, 260),
         cart_total: cartTotal,
         cart_eta_minutes: cartEtaMinutes,
@@ -413,7 +449,7 @@ async function main(): Promise<void> {
       results.push(rec);
 
       console.log(
-        `\n[Intent #${rec.id}] ${rec.status} (${rec.latency_ms} ms | llm=${rec.llm_ms} ms | tools=${rec.tool_ms} ms) | "${rec.text}"`,
+        `\n[Intent #${rec.id}] ${rec.status} (${rec.latency_ms} ms | llm=${rec.llm_ms} ms | tools=${rec.tool_ms} ms | tokens=${rec.input_tokens}in/${rec.output_tokens}out) | "${rec.text}"`,
       );
       console.log(
         `  tools: ${rec.tool_calls.map((t) => `${t.name}(${JSON.stringify(t.args)})${t.duration_ms !== undefined ? ` [${t.duration_ms}ms]` : ""}${t.isError ? " [ERR]" : ""}`).join(" -> ") || "(none)"}`,
@@ -443,6 +479,9 @@ async function main(): Promise<void> {
     );
     console.log(
       `Violations: ${report.violations} | Avg tools: ${report.avg_tool_calls} | Avg latency: ${report.avg_latency_ms} ms | P95: ${report.p95_latency_ms} ms`,
+    );
+    console.log(
+      `Tokens: ${report.total_tokens} (${report.total_input_tokens} in / ${report.total_output_tokens} out, avg ${report.avg_tokens_per_intent}/intent) | Cost: ${typeof report.cost_usd === "number" ? `$${report.cost_usd}` : report.cost_usd}`,
     );
     console.log(`Saved: ${outPath}`);
   } finally {

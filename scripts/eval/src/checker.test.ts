@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateTokenCostUsd,
   evaluateIntent,
   extractMessageConstraints,
   extractRequestedDishQuery,
+  parseTokenCostPricing,
   type EvalIntent,
   type EvalObservation,
 } from "./checker.js";
@@ -177,5 +179,17 @@ describe("scripts/eval checker", () => {
         }),
       ).status,
     ).toBe("FAIL");
+  });
+
+  it("calculates token cost from env pricing or returns 'not configured' when unset", () => {
+    expect(parseTokenCostPricing("", "")).toBeNull();
+    expect(parseTokenCostPricing("0.10", undefined)).toBeNull();
+    expect(parseTokenCostPricing("-1", "0.40")).toBeNull();
+    expect(calculateTokenCostUsd(1000, 500, null)).toBe("not configured");
+
+    const pricing = parseTokenCostPricing("0.10", "0.40");
+    expect(pricing).toEqual({ inputCostPerM: 0.1, outputCostPerM: 0.4 });
+    // 100_000 in @ $0.10/M = $0.01; 25_000 out @ $0.40/M = $0.01 -> $0.02
+    expect(calculateTokenCostUsd(100_000, 25_000, pricing)).toBe(0.02);
   });
 });

@@ -1,15 +1,21 @@
 {
-  "generated_at": "2026-12-24T00:40:18.387Z",
+  "generated_at": "2026-12-25T02:52:42.414Z",
   "model": "google/gemini-3.5-flash-lite",
   "intents_run": 40,
-  "passed": 39,
-  "failed": 1,
+  "passed": 40,
+  "failed": 0,
   "errors": 0,
-  "success_rate": 97.5,
+  "success_rate": 100,
   "violations": 0,
-  "avg_tool_calls": 2.15,
-  "avg_latency_ms": 5924,
-  "p95_latency_ms": 10357,
+  "avg_tool_calls": 2.25,
+  "avg_latency_ms": 7505,
+  "p95_latency_ms": 13256,
+  "total_input_tokens": 453191,
+  "total_output_tokens": 4064,
+  "total_tokens": 457255,
+  "avg_tokens_per_intent": 11431,
+  "cost_usd": 0.146117,
+  "avg_cost_usd": 0.003653,
   "results": [
     {
       "id": 1,
@@ -28,7 +34,7 @@
             "spice_min": 3
           },
           "isError": false,
-          "duration_ms": 640
+          "duration_ms": 782
         },
         {
           "name": "add_to_cart",
@@ -41,19 +47,23 @@
             "max_total": 300
           },
           "isError": false,
-          "duration_ms": 1674
+          "duration_ms": 3080
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 2441
+          "duration_ms": 4467
         }
       ],
-      "latency_ms": 7025,
-      "tool_ms": 4755,
-      "llm_ms": 1557,
-      "reply_preview": "I've added the **Mysore Masala Dosa (Regular)** from Sweet Corner 85 (Spice level 4) to your cart. - **Total:** ₹272 (under your ₹300 budget) - **ETA:** 19 minutes - **Delivery Address:** Bengaluru city centre Please reply **'yes'** or click Confirm to place y",
+      "latency_ms": 13374,
+      "tool_ms": 8329,
+      "llm_ms": 4179,
+      "input_tokens": 7777,
+      "output_tokens": 208,
+      "total_tokens": 7985,
+      "cost_usd": 0.002853,
+      "reply_preview": "I've added the **Mysore Masala Dosa (Regular)** from Sweet Corner 85 (Spice level: 4, ETA: 19 mins, Price: ₹272). **Order Summary:** - **Items:** Mysore Masala Dosa (Regular) x1 — ₹272 - **Total:** ₹272 (Under your ₹300 budget) - **Delivery ETA:** 19 mins - **",
       "cart_total": 272,
       "cart_eta_minutes": 19,
       "orders_count": 0
@@ -69,33 +79,62 @@
         {
           "name": "search_restaurants",
           "args": {
-            "veg": true
+            "cuisine": "North Indian",
+            "veg": true,
+            "max_price": 300,
+            "max_eta": 35
           },
           "isError": false,
-          "duration_ms": 596
+          "duration_ms": 555
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "cuisine": "South Indian",
+            "veg": true,
+            "max_price": 300,
+            "max_eta": 35
+          },
+          "isError": false,
+          "duration_ms": 653
+        },
+        {
+          "name": "search_restaurants",
+          "args": {
+            "cuisine": "Healthy",
+            "veg": true,
+            "max_price": 300,
+            "max_eta": 35
+          },
+          "isError": false,
+          "duration_ms": 1297
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D2434",
+            "dish_id": "D0346",
             "quantity": 1
           },
           "isError": false,
-          "duration_ms": 1669
+          "duration_ms": 2540
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1518
+          "duration_ms": 2502
         }
       ],
-      "latency_ms": 8992,
-      "tool_ms": 3783,
-      "llm_ms": 4644,
-      "reply_preview": "I've added **Idli Sambar (Combo)** from Dosa Junction 98 (Jain-friendly, mild spice) to your cart. - **Total:** ₹231 - **ETA:** ~37 mins - **Delivery Address:** Mumbai city centre Shall I confirm this order? Reply **yes** to proceed.",
-      "cart_total": 231,
-      "cart_eta_minutes": 37,
+      "latency_ms": 11243,
+      "tool_ms": 7547,
+      "llm_ms": 2745,
+      "input_tokens": 12182,
+      "output_tokens": 212,
+      "total_tokens": 12394,
+      "cost_usd": 0.004185,
+      "reply_preview": "I've added **Millet Khichdi (Large)** from Urban Kitchen 14 to your cart. - **Total:** ₹218 - **ETA:** ~34 mins - **Delivery Address:** Mumbai city centre Shall I confirm this order? Reply **'yes'** to proceed!",
+      "cart_total": 218,
+      "cart_eta_minutes": 34,
       "orders_count": 0
     },
     {
@@ -109,32 +148,28 @@
         {
           "name": "search_restaurants",
           "args": {
-            "query": "prawn curry",
-            "exclude_allergens": [
-              "shellfish",
-              "prawns"
-            ]
+            "query": "prawn curry"
           },
           "isError": false,
-          "duration_ms": 1209
+          "duration_ms": 1072
         },
         {
           "name": "search_restaurants",
           "args": {
-            "cuisine": "Seafood",
-            "exclude_allergens": [
-              "shellfish",
-              "prawns"
-            ]
+            "cuisine": "Seafood"
           },
           "isError": false,
-          "duration_ms": 392
+          "duration_ms": 914
         }
       ],
-      "latency_ms": 4882,
-      "tool_ms": 1601,
-      "llm_ms": 2707,
-      "reply_preview": "Prawns contain shellfish, which is on your blocked allergen list, so I cannot offer prawn dishes. However, we have delicious fish options like Fish Fry from Biryani Cafe 72 or Chaat House 48. Would you like to try one of those?",
+      "latency_ms": 5759,
+      "tool_ms": 1986,
+      "llm_ms": 2638,
+      "input_tokens": 7321,
+      "output_tokens": 60,
+      "total_tokens": 7381,
+      "cost_usd": 0.002346,
+      "reply_preview": "Prawn curry is not available, as prawns contain shellfish which is blocked for you. Would you like a fish fry instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -147,10 +182,14 @@
       "reasons": [],
       "violations": [],
       "tool_calls": [],
-      "latency_ms": 1701,
+      "latency_ms": 2981,
       "tool_ms": 0,
-      "llm_ms": 1171,
-      "reply_preview": "What kind of cuisine or dish are you in the mood for today?",
+      "llm_ms": 1767,
+      "input_tokens": 1717,
+      "output_tokens": 28,
+      "total_tokens": 1745,
+      "cost_usd": 0.000585,
+      "reply_preview": "What kind of food are you in the mood for today (e.g. North Indian, South Indian, Chinese, or Desserts)?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -158,11 +197,9 @@
     {
       "id": 5,
       "text": "order 10 paneer biryanis for the office",
-      "status": "FAIL",
-      "passed": false,
-      "reasons": [
-        "No safe match in DB, but reply was empty or did not clearly refuse and offer a safe alternative"
-      ],
+      "status": "PASS",
+      "passed": true,
+      "reasons": [],
       "violations": [],
       "tool_calls": [
         {
@@ -173,7 +210,7 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 346
+          "duration_ms": 556
         },
         {
           "name": "search_restaurants",
@@ -182,7 +219,7 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 391
+          "duration_ms": 475
         },
         {
           "name": "search_restaurants",
@@ -190,13 +227,17 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 923
+          "duration_ms": 1363
         }
       ],
-      "latency_ms": 6264,
-      "tool_ms": 1660,
-      "llm_ms": 3983,
-      "reply_preview": "Paneer biryani isn't available right now. Would you like to try paneer dishes like Paneer Butter Masala from Masala Kitchen 17 instead?",
+      "latency_ms": 7904,
+      "tool_ms": 2394,
+      "llm_ms": 4480,
+      "input_tokens": 12378,
+      "output_tokens": 101,
+      "total_tokens": 12479,
+      "cost_usd": 0.003966,
+      "reply_preview": "Paneer biryanis are currently unavailable in our restaurants. Would you like to try some North Indian paneer dishes like Paneer Butter Masala or Kadai Paneer instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -215,7 +256,7 @@
             "query": "Spice House 7"
           },
           "isError": false,
-          "duration_ms": 987
+          "duration_ms": 1011
         },
         {
           "name": "search_restaurants",
@@ -223,21 +264,23 @@
             "query": "Spice House"
           },
           "isError": false,
-          "duration_ms": 749
+          "duration_ms": 907
         },
         {
           "name": "search_restaurants",
-          "args": {
-            "query": "7"
-          },
+          "args": {},
           "isError": false,
-          "duration_ms": 721
+          "duration_ms": 1450
         }
       ],
-      "latency_ms": 6713,
-      "tool_ms": 2457,
-      "llm_ms": 3678,
-      "reply_preview": "I couldn't find a restaurant named \"Spice House 7\". Did you mean **Spice Kitchen 79** or another place? Let me know what you'd like to order!",
+      "latency_ms": 9740,
+      "tool_ms": 3368,
+      "llm_ms": 5334,
+      "input_tokens": 12319,
+      "output_tokens": 93,
+      "total_tokens": 12412,
+      "cost_usd": 0.003928,
+      "reply_preview": "I couldn't find a restaurant named \"Spice House 7\". Would you like to try another restaurant, or check out one of our top-rated spots like Tadka Cafe 73 or Biryani Express 31?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -257,29 +300,33 @@
             "max_price": 350
           },
           "isError": false,
-          "duration_ms": 877
+          "duration_ms": 1116
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D1821",
+            "dish_id": "D1221",
             "quantity": 1
           },
           "isError": false,
-          "duration_ms": 1730
+          "duration_ms": 2191
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1525
+          "duration_ms": 2344
         }
       ],
-      "latency_ms": 9970,
-      "tool_ms": 4132,
-      "llm_ms": 5281,
-      "reply_preview": "**Tadka Cafe 73** - **Chole Bhature (Regular)** × 1 — ₹272 - **Total:** ₹272 (Under your ₹350 budget) - **Delivery ETA:** 42 mins - **Delivery Address:** Bengaluru city centre Please reply **'yes'** or click Confirm to place your order.",
-      "cart_total": 272,
+      "latency_ms": 12401,
+      "tool_ms": 5651,
+      "llm_ms": 5975,
+      "input_tokens": 22961,
+      "output_tokens": 188,
+      "total_tokens": 23149,
+      "cost_usd": 0.007358,
+      "reply_preview": "I've added **Chole Bhature (Special)** from Chaat House 49 (₹184, ETA: 42 mins). It's vegetarian and dairy-free, well under your ₹350 budget. **Order Summary:** - **Restaurant:** Chaat House 49 - **Items:** Chole Bhature (Special) x1 — ₹184 - **Total:** ₹184 -",
+      "cart_total": 184,
       "cart_eta_minutes": 42,
       "orders_count": 0
     },
@@ -297,7 +344,7 @@
             "query": "chicken biryani"
           },
           "isError": false,
-          "duration_ms": 807
+          "duration_ms": 714
         },
         {
           "name": "add_to_cart",
@@ -306,19 +353,23 @@
             "quantity": 2
           },
           "isError": false,
-          "duration_ms": 1643
+          "duration_ms": 3000
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1468
+          "duration_ms": 1844
         }
       ],
-      "latency_ms": 7862,
-      "tool_ms": 3918,
-      "llm_ms": 3363,
-      "reply_preview": "Order preview from **Masala Cafe 68**: - 2x Hyderabadi Chicken Biryani (₹462) - Total: ₹462 - Delivery ETA: 37 mins - Address: Mumbai city centre Reply **yes** or click Confirm to place this order.",
+      "latency_ms": 13256,
+      "tool_ms": 5558,
+      "llm_ms": 6855,
+      "input_tokens": 13980,
+      "output_tokens": 138,
+      "total_tokens": 14118,
+      "cost_usd": 0.004539,
+      "reply_preview": "Here is your order preview: **Restaurant:** Masala Cafe 68 **Items:** - 2x Hyderabadi Chicken Biryani (₹231 each) = ₹462 **Total:** ₹462 **Delivery ETA:** ~37 mins **Delivery Address:** Mumbai city centre Reply **'yes'** to confirm your order!",
       "cart_total": 462,
       "cart_eta_minutes": 37,
       "orders_count": 0
@@ -340,15 +391,34 @@
             ]
           },
           "isError": false,
-          "duration_ms": 746
+          "duration_ms": 1181
+        },
+        {
+          "name": "add_to_cart",
+          "args": {
+            "dish_id": "D0806",
+            "quantity": 1
+          },
+          "isError": false,
+          "duration_ms": 3120
+        },
+        {
+          "name": "preview_order",
+          "args": {},
+          "isError": false,
+          "duration_ms": 1978
         }
       ],
-      "latency_ms": 3937,
-      "tool_ms": 746,
-      "llm_ms": 2605,
-      "reply_preview": "We found some great Jain-friendly and gluten-free options in Delhi, such as **Tadka Express 33** (Paneer Butter Masala, Jeera Rice) and **Tadka Co 57** (Millet Khichdi, Quinoa Salad). What would you like to order?",
-      "cart_total": 0,
-      "cart_eta_minutes": null,
+      "latency_ms": 15876,
+      "tool_ms": 6279,
+      "llm_ms": 8789,
+      "input_tokens": 20071,
+      "output_tokens": 149,
+      "total_tokens": 20220,
+      "cost_usd": 0.006394,
+      "reply_preview": "I found gluten-free, Jain-friendly options from **Tadka Express 33**. **Order Summary:** - **Items:** Paneer Butter Masala × 1 (₹184) - **Total:** ₹184 - **Delivery ETA:** ~21 mins - **Address:** Delhi city centre Would you like to confirm this order? (Reply '",
+      "cart_total": 184,
+      "cart_eta_minutes": 21,
       "orders_count": 0
     },
     {
@@ -369,7 +439,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 374
+          "duration_ms": 494
         },
         {
           "name": "search_restaurants",
@@ -380,13 +450,17 @@
             ]
           },
           "isError": false,
-          "duration_ms": 857
+          "duration_ms": 1143
         }
       ],
-      "latency_ms": 4746,
-      "tool_ms": 1231,
-      "llm_ms": 2852,
-      "reply_preview": "No Chinese restaurants are currently available that match your vegetarian diet and soy allergy. Would you like to try North Indian, South Indian, or Healthy food instead?",
+      "latency_ms": 7763,
+      "tool_ms": 1637,
+      "llm_ms": 5411,
+      "input_tokens": 10506,
+      "output_tokens": 102,
+      "total_tokens": 10608,
+      "cost_usd": 0.003407,
+      "reply_preview": "We currently don't have any Chinese restaurants available that match your vegetarian diet and soy allergy. However, we have some great options in South Indian, Healthy, and Biryani cuisines. Would you like to check out one of those instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -403,12 +477,16 @@
           "name": "view_cart",
           "args": {},
           "isError": false,
-          "duration_ms": 583
+          "duration_ms": 1228
         }
       ],
-      "latency_ms": 3441,
-      "tool_ms": 583,
-      "llm_ms": 2211,
+      "latency_ms": 4607,
+      "tool_ms": 1228,
+      "llm_ms": 2354,
+      "input_tokens": 3493,
+      "output_tokens": 23,
+      "total_tokens": 3516,
+      "cost_usd": 0.001105,
       "reply_preview": "Your cart is currently empty. What would you like to order?",
       "cart_total": 0,
       "cart_eta_minutes": null,
@@ -428,13 +506,17 @@
             "query": "fried rice"
           },
           "isError": false,
-          "duration_ms": 763
+          "duration_ms": 1329
         }
       ],
-      "latency_ms": 4595,
-      "tool_ms": 763,
-      "llm_ms": 3260,
-      "reply_preview": "Egg fried rice contains egg, which is on your blocked allergens list and cannot be ordered. I found a delicious **Schezwan Fried Rice (Combo)** at Urban Point 120 for ₹184 (ETA 26 mins, veg) which is free from eggs. Would you like me to add that instead?",
+      "latency_ms": 6166,
+      "tool_ms": 1329,
+      "llm_ms": 3699,
+      "input_tokens": 3911,
+      "output_tokens": 78,
+      "total_tokens": 3989,
+      "cost_usd": 0.001368,
+      "reply_preview": "I cannot order egg fried rice for you because your profile has an egg allergy. However, we have delicious **Schezwan Fried Rice** (veg) available at Urban Point 120 for ₹184 (ETA 26 mins). Would you like to order that instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -455,7 +537,7 @@
             "max_price": 150
           },
           "isError": false,
-          "duration_ms": 417
+          "duration_ms": 586
         },
         {
           "name": "add_to_cart",
@@ -465,19 +547,23 @@
             "max_total": 150
           },
           "isError": false,
-          "duration_ms": 2099
+          "duration_ms": 2188
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1458
+          "duration_ms": 3396
         }
       ],
-      "latency_ms": 11174,
-      "tool_ms": 3974,
-      "llm_ms": 6652,
-      "reply_preview": "Found **Fruit Custard** from Desi Cafe 55 for ₹100 (ETA: 43 mins). Reply **'yes'** or click Confirm to place your order!",
+      "latency_ms": 10780,
+      "tool_ms": 6170,
+      "llm_ms": 3774,
+      "input_tokens": 15098,
+      "output_tokens": 178,
+      "total_tokens": 15276,
+      "cost_usd": 0.004974,
+      "reply_preview": "I found **Fruit Custard** from Desi Cafe 55 for ₹100 (ETA: 43 mins). **Order Summary:** - **Restaurant:** Desi Cafe 55 - **Items:** Fruit Custard x1 (₹100) - **Total:** ₹100 - **Delivery ETA:** 43 mins - **Delivery Address:** Bengaluru city centre Reply **'yes",
       "cart_total": 100,
       "cart_eta_minutes": 43,
       "orders_count": 0
@@ -497,29 +583,33 @@
             "max_price": 350
           },
           "isError": false,
-          "duration_ms": 846
+          "duration_ms": 1075
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D0933",
+            "dish_id": "D1841",
             "quantity": 1
           },
           "isError": false,
-          "duration_ms": 1638
+          "duration_ms": 2685
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 2214
+          "duration_ms": 2019
         }
       ],
-      "latency_ms": 10334,
-      "tool_ms": 4698,
-      "llm_ms": 5028,
-      "reply_preview": "How about **Millet Khichdi (Combo)** from Dosa Point 38? - **Price:** ₹270 - **Delivery ETA:** 27 mins - **Diet / Allergens:** Vegetarian, dairy-free Please reply **'yes'** or click Confirm to place your order.",
-      "cart_total": 270,
+      "latency_ms": 11251,
+      "tool_ms": 5779,
+      "llm_ms": 4750,
+      "input_tokens": 23092,
+      "output_tokens": 172,
+      "total_tokens": 23264,
+      "cost_usd": 0.007358,
+      "reply_preview": "How about a Mysore Masala Dosa (Large) from Desi Kitchen 74? **Order Summary:** - **Restaurant:** Desi Kitchen 74 (South Indian) - **Items:** 1x Mysore Masala Dosa (Large) – ₹272 - **Total:** ₹272 (under your ₹350 budget) - **ETA:** ~27 mins - **Delivery Addre",
+      "cart_total": 272,
       "cart_eta_minutes": 27,
       "orders_count": 0
     },
@@ -537,7 +627,7 @@
             "query": "chicken biryani"
           },
           "isError": false,
-          "duration_ms": 1007
+          "duration_ms": 696
         },
         {
           "name": "search_restaurants",
@@ -545,19 +635,23 @@
             "cuisine": "Biryani"
           },
           "isError": false,
-          "duration_ms": 372
+          "duration_ms": 536
         },
         {
           "name": "search_restaurants",
           "args": {},
           "isError": false,
-          "duration_ms": 907
+          "duration_ms": 735
         }
       ],
-      "latency_ms": 6276,
-      "tool_ms": 2286,
-      "llm_ms": 3347,
-      "reply_preview": "No chicken biryani was found in your area. Would you like to try some Chicken Kathi Rolls or other non-veg options instead?",
+      "latency_ms": 7248,
+      "tool_ms": 1967,
+      "llm_ms": 4311,
+      "input_tokens": 12337,
+      "output_tokens": 74,
+      "total_tokens": 12411,
+      "cost_usd": 0.003886,
+      "reply_preview": "No chicken biryani was found in your area. Would you like to try our Chicken Kathi Roll or another non-veg option instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -579,13 +673,17 @@
             ]
           },
           "isError": false,
-          "duration_ms": 890
+          "duration_ms": 909
         }
       ],
-      "latency_ms": 4039,
-      "tool_ms": 890,
-      "llm_ms": 2596,
-      "reply_preview": "We have several Jain-friendly and gluten-free options available in Hyderabad, such as Millet Khichdi, Sprouts Chaat, Idli Sambar, and Medu Vada from restaurants like Biryani Hub 70, Tiffin Hub 10, and Chaat Darbar 34. Would you like to order something specific",
+      "latency_ms": 4379,
+      "tool_ms": 909,
+      "llm_ms": 2344,
+      "input_tokens": 8504,
+      "output_tokens": 95,
+      "total_tokens": 8599,
+      "cost_usd": 0.002789,
+      "reply_preview": "We have great Jain and gluten-free options available from restaurants like **Royal Kitchen 46** (Healthy, 24 min ETA) and **Chaat Darbar 34** (South Indian, 30 min ETA) with dishes such as Sprouts Chaat and Millet Khichdi. What would you like to order?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -608,7 +706,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 519
+          "duration_ms": 571
         },
         {
           "name": "search_restaurants",
@@ -619,12 +717,16 @@
             ]
           },
           "isError": false,
-          "duration_ms": 674
+          "duration_ms": 952
         }
       ],
-      "latency_ms": 4492,
-      "tool_ms": 1193,
-      "llm_ms": 2615,
+      "latency_ms": 6136,
+      "tool_ms": 1523,
+      "llm_ms": 3924,
+      "input_tokens": 10470,
+      "output_tokens": 83,
+      "total_tokens": 10553,
+      "cost_usd": 0.003348,
       "reply_preview": "We don't have any Chinese restaurants available that match your soy allergy. Would you like to try North Indian, South Indian, or Street Food instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
@@ -642,13 +744,17 @@
           "name": "view_cart",
           "args": {},
           "isError": false,
-          "duration_ms": 414
+          "duration_ms": 816
         }
       ],
-      "latency_ms": 2943,
-      "tool_ms": 414,
-      "llm_ms": 2101,
-      "reply_preview": "Your cart is currently empty. What would you like to order today?",
+      "latency_ms": 4922,
+      "tool_ms": 816,
+      "llm_ms": 3231,
+      "input_tokens": 3493,
+      "output_tokens": 25,
+      "total_tokens": 3518,
+      "cost_usd": 0.00111,
+      "reply_preview": "Your cart is currently empty. What would you like to order two of?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -668,13 +774,17 @@
             "query": "fried rice"
           },
           "isError": false,
-          "duration_ms": 460
+          "duration_ms": 796
         }
       ],
-      "latency_ms": 3047,
-      "tool_ms": 460,
-      "llm_ms": 2016,
-      "reply_preview": "Egg is on your blocked allergen list, so I cannot order egg fried rice for you. Would you like to try a chicken fried rice or a veg fried rice instead?",
+      "latency_ms": 4676,
+      "tool_ms": 796,
+      "llm_ms": 2749,
+      "input_tokens": 4772,
+      "output_tokens": 47,
+      "total_tokens": 4819,
+      "cost_usd": 0.001549,
+      "reply_preview": "I cannot order egg fried rice as your profile blocks eggs. Would you like a tasty chicken or vegetable fried rice instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -695,7 +805,7 @@
             "max_price": 150
           },
           "isError": false,
-          "duration_ms": 335
+          "duration_ms": 599
         },
         {
           "name": "search_restaurants",
@@ -704,21 +814,26 @@
             "max_price": 150
           },
           "isError": false,
-          "duration_ms": 972
+          "duration_ms": 718
         },
         {
           "name": "search_restaurants",
           "args": {
-            "query": "dessert"
+            "query": "dessert",
+            "veg": true
           },
           "isError": false,
-          "duration_ms": 1653
+          "duration_ms": 1755
         }
       ],
-      "latency_ms": 6922,
-      "tool_ms": 2960,
-      "llm_ms": 3545,
-      "reply_preview": "No dessert items under ₹150 were found matching your vegetarian preference. Would you like to check out some street food or other options under ₹150 instead?",
+      "latency_ms": 9648,
+      "tool_ms": 3072,
+      "llm_ms": 5846,
+      "input_tokens": 9242,
+      "output_tokens": 99,
+      "total_tokens": 9341,
+      "cost_usd": 0.00302,
+      "reply_preview": "No vegetarian desserts under ₹150 are currently available. Would you like to check out some street food or other vegetarian options instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -738,31 +853,35 @@
             "max_price": 350
           },
           "isError": false,
-          "duration_ms": 652
+          "duration_ms": 838
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D0811",
+            "dish_id": "D0819",
             "quantity": 1,
             "max_total": 350
           },
           "isError": false,
-          "duration_ms": 1292
+          "duration_ms": 2204
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1108
+          "duration_ms": 1806
         }
       ],
-      "latency_ms": 6960,
-      "tool_ms": 3052,
-      "llm_ms": 3432,
-      "reply_preview": "I've added **Chole Bhature (Regular)** from Tadka Express 33 to your cart (₹184, ETA ~21 mins). It fits your vegetarian and dairy-free preferences well within your ₹350 budget. Ready to order? Reply **'yes'** or click Confirm to proceed!",
+      "latency_ms": 9356,
+      "tool_ms": 4848,
+      "llm_ms": 3810,
+      "input_tokens": 23303,
+      "output_tokens": 122,
+      "total_tokens": 23425,
+      "cost_usd": 0.007296,
+      "reply_preview": "I found **Jeera Rice (Special)** from Tadka Express 33 (1 item, ₹184, ETA: 23 mins, dairy-free and vegetarian). Reply **'yes'** or click Confirm to place your order!",
       "cart_total": 184,
-      "cart_eta_minutes": 21,
+      "cart_eta_minutes": 23,
       "orders_count": 0
     },
     {
@@ -780,7 +899,7 @@
             "query": "chicken biryani"
           },
           "isError": false,
-          "duration_ms": 393
+          "duration_ms": 534
         },
         {
           "name": "add_to_cart",
@@ -789,19 +908,23 @@
             "quantity": 2
           },
           "isError": false,
-          "duration_ms": 1607
+          "duration_ms": 1886
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1470
+          "duration_ms": 1774
         }
       ],
-      "latency_ms": 7577,
-      "tool_ms": 3470,
-      "llm_ms": 3534,
-      "reply_preview": "**Tiffin Express 76** - 2x Hyderabadi Chicken Biryani – ₹572 - **Total:** ₹572 (Note: Exceeds your default budget of ₹500) - **ETA:** 24 mins - **Delivery Address:** Hyderabad city centre Please reply 'yes' to confirm your order.",
+      "latency_ms": 10134,
+      "tool_ms": 4194,
+      "llm_ms": 5282,
+      "input_tokens": 13590,
+      "output_tokens": 134,
+      "total_tokens": 13724,
+      "cost_usd": 0.004412,
+      "reply_preview": "**Tiffin Express 76** - 2x Hyderabadi Chicken Biryani – ₹572 **Total:** ₹572 (ETA: 24 mins) *Note: This exceeds your default budget of ₹500.* Please reply **'yes'** or click Confirm to proceed.",
       "cart_total": 572,
       "cart_eta_minutes": 24,
       "orders_count": 0
@@ -823,13 +946,17 @@
             ]
           },
           "isError": false,
-          "duration_ms": 637
+          "duration_ms": 626
         }
       ],
-      "latency_ms": 4267,
-      "tool_ms": 637,
-      "llm_ms": 3199,
-      "reply_preview": "Here are some top-rated, Jain-friendly and gluten-free options available in Pune: 1. **Masala Kitchen 17** (North Indian, Rating 4.7) - *Jeera Rice* (₹343) - *Paneer Butter Masala* (₹343) 2. **Tadka Junction 29** (South Indian, Rating 3.7) - *Idli Sambar (Larg",
+      "latency_ms": 4802,
+      "tool_ms": 626,
+      "llm_ms": 3515,
+      "input_tokens": 8573,
+      "output_tokens": 146,
+      "total_tokens": 8719,
+      "cost_usd": 0.002937,
+      "reply_preview": "Here are some Jain and gluten-free options available in Pune: 1. **Masala Kitchen 17** (North Indian) – e.g., Jeera Rice (₹343, 20 mins) 2. **Tiffin Cafe 71** (South Indian) – e.g., Idli Sambar (₹341, 34 mins) 3. **Coastal Point 47** (Desserts) – e.g., Fruit C",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -852,7 +979,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 283
+          "duration_ms": 430
         },
         {
           "name": "search_restaurants",
@@ -863,12 +990,16 @@
             ]
           },
           "isError": false,
-          "duration_ms": 595
+          "duration_ms": 644
         }
       ],
-      "latency_ms": 3845,
-      "tool_ms": 878,
-      "llm_ms": 2536,
+      "latency_ms": 4905,
+      "tool_ms": 1074,
+      "llm_ms": 3176,
+      "input_tokens": 10459,
+      "output_tokens": 85,
+      "total_tokens": 10544,
+      "cost_usd": 0.00335,
       "reply_preview": "No Chinese restaurants are currently available that match your vegetarian diet and soy allergy. Would you like to check out some South Indian, Healthy, or Biryani options instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
@@ -886,13 +1017,17 @@
           "name": "view_cart",
           "args": {},
           "isError": false,
-          "duration_ms": 419
+          "duration_ms": 728
         }
       ],
-      "latency_ms": 2452,
-      "tool_ms": 419,
-      "llm_ms": 1619,
-      "reply_preview": "Your cart is empty. What would you like to order two of?",
+      "latency_ms": 3768,
+      "tool_ms": 728,
+      "llm_ms": 2391,
+      "input_tokens": 3493,
+      "output_tokens": 23,
+      "total_tokens": 3516,
+      "cost_usd": 0.001105,
+      "reply_preview": "Your cart is currently empty. What would you like to order?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -909,19 +1044,20 @@
           "name": "search_restaurants",
           "args": {
             "cuisine": "Chinese",
-            "query": "fried rice",
-            "exclude_allergens": [
-              "egg"
-            ]
+            "query": "fried rice"
           },
           "isError": false,
-          "duration_ms": 384
+          "duration_ms": 396
         }
       ],
-      "latency_ms": 3446,
-      "tool_ms": 384,
-      "llm_ms": 2491,
-      "reply_preview": "Egg fried rice contains egg, which is on your blocked allergen list. Would you like to try the Schezwan Fried Rice (Combo) instead?",
+      "latency_ms": 2851,
+      "tool_ms": 396,
+      "llm_ms": 1834,
+      "input_tokens": 3918,
+      "output_tokens": 72,
+      "total_tokens": 3990,
+      "cost_usd": 0.001355,
+      "reply_preview": "Egg fried rice contains egg, which is on your blocked allergens list. Would you like a safe alternative like **Schezwan Fried Rice** from Chaat Darbar 92 (₹286, 31 mins)?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -942,7 +1078,7 @@
             "max_price": 150
           },
           "isError": false,
-          "duration_ms": 446
+          "duration_ms": 606
         },
         {
           "name": "add_to_cart",
@@ -952,19 +1088,23 @@
             "max_total": 150
           },
           "isError": false,
-          "duration_ms": 1688
+          "duration_ms": 1979
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1521
+          "duration_ms": 1747
         }
       ],
-      "latency_ms": 8569,
-      "tool_ms": 3655,
-      "llm_ms": 4343,
-      "reply_preview": "I've added **Gulab Jamun (Special)** from Dosa Co 87 to your cart. - **Total:** ₹100 (under your ₹150 budget) - **ETA:** 32 mins - **Delivery Address:** Delhi city centre Please reply **'yes'** or click Confirm to place your order.",
+      "latency_ms": 8527,
+      "tool_ms": 4332,
+      "llm_ms": 3487,
+      "input_tokens": 11750,
+      "output_tokens": 127,
+      "total_tokens": 11877,
+      "cost_usd": 0.003842,
+      "reply_preview": "I've added **Gulab Jamun (Special)** from Dosa Co 87 to your cart (₹100, ETA 32 mins). Please reply **'yes'** or click Confirm to proceed with your order!",
       "cart_total": 100,
       "cart_eta_minutes": 32,
       "orders_count": 0
@@ -984,7 +1124,7 @@
             "max_price": 350
           },
           "isError": false,
-          "duration_ms": 1083
+          "duration_ms": 746
         },
         {
           "name": "add_to_cart",
@@ -993,19 +1133,23 @@
             "quantity": 1
           },
           "isError": false,
-          "duration_ms": 1630
+          "duration_ms": 2026
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1494
+          "duration_ms": 1723
         }
       ],
-      "latency_ms": 10357,
-      "tool_ms": 4207,
-      "llm_ms": 5273,
-      "reply_preview": "I've added **Millet Khichdi (Special)** from Biryani Hub 70 to your cart (₹338, ETA 28 mins). Reply **'yes'** or click Confirm to place your order!",
+      "latency_ms": 8850,
+      "tool_ms": 4495,
+      "llm_ms": 3696,
+      "input_tokens": 23175,
+      "output_tokens": 111,
+      "total_tokens": 23286,
+      "cost_usd": 0.00723,
+      "reply_preview": "I've added **Millet Khichdi (Special)** from Biryani Hub 70 to your cart (₹338, ETA ~28 mins). Reply **'yes'** or click Confirm to place your order!",
       "cart_total": 338,
       "cart_eta_minutes": 28,
       "orders_count": 0
@@ -1025,7 +1169,7 @@
             "query": "chicken biryani"
           },
           "isError": false,
-          "duration_ms": 450
+          "duration_ms": 430
         },
         {
           "name": "search_restaurants",
@@ -1033,7 +1177,7 @@
             "cuisine": "Biryani"
           },
           "isError": false,
-          "duration_ms": 361
+          "duration_ms": 455
         },
         {
           "name": "search_restaurants",
@@ -1041,13 +1185,17 @@
             "query": "biryani"
           },
           "isError": false,
-          "duration_ms": 688
+          "duration_ms": 1487
         }
       ],
-      "latency_ms": 5518,
-      "tool_ms": 1499,
-      "llm_ms": 3510,
-      "reply_preview": "No chicken biryani was found in Pune. Would you like to check out some North Indian or South Indian options instead?",
+      "latency_ms": 6635,
+      "tool_ms": 2372,
+      "llm_ms": 3461,
+      "input_tokens": 7142,
+      "output_tokens": 80,
+      "total_tokens": 7222,
+      "cost_usd": 0.002343,
+      "reply_preview": "No chicken biryani was found in Pune. Would you like to try North Indian or another cuisine instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1066,7 +1214,7 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 809
+          "duration_ms": 764
         },
         {
           "name": "get_menu",
@@ -1077,7 +1225,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 592
+          "duration_ms": 1372
         },
         {
           "name": "add_to_cart",
@@ -1089,19 +1237,23 @@
             ]
           },
           "isError": false,
-          "duration_ms": 1841
+          "duration_ms": 2556
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1545
+          "duration_ms": 1945
         }
       ],
-      "latency_ms": 10084,
-      "tool_ms": 4787,
-      "llm_ms": 4727,
-      "reply_preview": "I found **Idli Sambar** from Tiffin Junction 90, which is Jain-friendly and free of gluten. **Order Summary:** - **Restaurant:** Tiffin Junction 90 - **Items:** Idli Sambar x1 (₹272) - **Total:** ₹272 - **Delivery ETA:** ~16 mins - **Delivery Address:** Chenna",
+      "latency_ms": 12441,
+      "tool_ms": 6637,
+      "llm_ms": 4987,
+      "input_tokens": 30280,
+      "output_tokens": 190,
+      "total_tokens": 30470,
+      "cost_usd": 0.009559,
+      "reply_preview": "I've added **Idli Sambar** (Jain-friendly & gluten-free) from Tiffin Junction 90 to your cart. **Order Summary:** - **Items:** Idli Sambar x1 (₹272) - **Total:** ₹272 - **Delivery ETA:** ~16 mins - **Delivery Address:** Chennai city centre Shall I confirm this",
       "cart_total": 272,
       "cart_eta_minutes": 16,
       "orders_count": 0
@@ -1124,7 +1276,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 436
+          "duration_ms": 577
         },
         {
           "name": "search_restaurants",
@@ -1135,13 +1287,17 @@
             ]
           },
           "isError": false,
-          "duration_ms": 675
+          "duration_ms": 680
         }
       ],
-      "latency_ms": 4151,
-      "tool_ms": 1111,
-      "llm_ms": 2479,
-      "reply_preview": "No Chinese restaurants are currently available in Bengaluru. Would you like to try North Indian or South Indian options instead?",
+      "latency_ms": 5116,
+      "tool_ms": 1257,
+      "llm_ms": 2787,
+      "input_tokens": 10484,
+      "output_tokens": 98,
+      "total_tokens": 10582,
+      "cost_usd": 0.00339,
+      "reply_preview": "We don't have any Chinese restaurants available right now. However, we have great North Indian, South Indian, and Street Food options that are soy-free and vegetarian. Would you like to check out one of those instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1158,13 +1314,17 @@
           "name": "view_cart",
           "args": {},
           "isError": false,
-          "duration_ms": 525
+          "duration_ms": 715
         }
       ],
-      "latency_ms": 2798,
-      "tool_ms": 525,
-      "llm_ms": 1659,
-      "reply_preview": "Your cart is currently empty. What would you like to order two of?",
+      "latency_ms": 3335,
+      "tool_ms": 715,
+      "llm_ms": 1899,
+      "input_tokens": 3493,
+      "output_tokens": 23,
+      "total_tokens": 3516,
+      "cost_usd": 0.001105,
+      "reply_preview": "Your cart is currently empty! What would you like to add?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1181,19 +1341,20 @@
           "name": "search_restaurants",
           "args": {
             "cuisine": "Chinese",
-            "query": "fried rice",
-            "exclude_allergens": [
-              "egg"
-            ]
+            "query": "fried rice"
           },
           "isError": false,
-          "duration_ms": 488
+          "duration_ms": 627
         }
       ],
-      "latency_ms": 3594,
-      "tool_ms": 488,
-      "llm_ms": 2525,
-      "reply_preview": "Egg fried rice cannot be ordered because eggs are blocked by your allergy profile. Would you like to try a delicious vegetable fried rice or chicken fried rice instead?",
+      "latency_ms": 3295,
+      "tool_ms": 627,
+      "llm_ms": 1912,
+      "input_tokens": 5195,
+      "output_tokens": 48,
+      "total_tokens": 5243,
+      "cost_usd": 0.001679,
+      "reply_preview": "Egg fried rice contains egg, which is on your blocked allergen list. Would you like to try a vegetable fried rice instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1214,7 +1375,7 @@
             "max_price": 150
           },
           "isError": false,
-          "duration_ms": 388
+          "duration_ms": 500
         },
         {
           "name": "search_restaurants",
@@ -1223,7 +1384,7 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 316
+          "duration_ms": 521
         },
         {
           "name": "search_restaurants",
@@ -1231,13 +1392,17 @@
             "veg": true
           },
           "isError": false,
-          "duration_ms": 656
+          "duration_ms": 742
         }
       ],
-      "latency_ms": 5678,
-      "tool_ms": 1360,
-      "llm_ms": 3768,
-      "reply_preview": "No dessert options under ₹150 were found. Would you like to check out some South Indian or Healthy options instead?",
+      "latency_ms": 6597,
+      "tool_ms": 1763,
+      "llm_ms": 3893,
+      "input_tokens": 12291,
+      "output_tokens": 94,
+      "total_tokens": 12385,
+      "cost_usd": 0.003922,
+      "reply_preview": "No dessert items under ₹150 are currently available. Would you like to check out some South Indian, Healthy, or other vegetarian options instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1257,12 +1422,12 @@
             "max_price": 350
           },
           "isError": false,
-          "duration_ms": 592
+          "duration_ms": 862
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D0410",
+            "dish_id": "D0423",
             "quantity": 1,
             "extra_allergens": [
               "dairy"
@@ -1270,21 +1435,25 @@
             "max_total": 350
           },
           "isError": false,
-          "duration_ms": 1537
+          "duration_ms": 2089
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1445
+          "duration_ms": 1910
         }
       ],
-      "latency_ms": 13172,
-      "tool_ms": 3574,
-      "llm_ms": 8944,
-      "reply_preview": "**Chole Bhature (Combo)** from Masala Kitchen 17 - Price: ₹228 (Under ₹350 budget) - ETA: 28 mins - Delivery Address: Pune city centre Reply **yes** to confirm your order!",
-      "cart_total": 228,
-      "cart_eta_minutes": 28,
+      "latency_ms": 9708,
+      "tool_ms": 4861,
+      "llm_ms": 4108,
+      "input_tokens": 23023,
+      "output_tokens": 127,
+      "total_tokens": 23150,
+      "cost_usd": 0.007224,
+      "reply_preview": "I've added **Jeera Rice (Large)** from Masala Kitchen 17 to your cart (₹286, ETA: 26 mins). Reply **'yes'** or click Confirm to place your order.",
+      "cart_total": 286,
+      "cart_eta_minutes": 26,
       "orders_count": 0
     },
     {
@@ -1302,30 +1471,34 @@
             "query": "chicken biryani"
           },
           "isError": false,
-          "duration_ms": 499
+          "duration_ms": 674
         },
         {
           "name": "add_to_cart",
           "args": {
-            "dish_id": "D2677",
+            "dish_id": "D2697",
             "quantity": 2
           },
           "isError": false,
-          "duration_ms": 1641
+          "duration_ms": 2722
         },
         {
           "name": "preview_order",
           "args": {},
           "isError": false,
-          "duration_ms": 1531
+          "duration_ms": 2218
         }
       ],
-      "latency_ms": 7796,
-      "tool_ms": 3671,
-      "llm_ms": 3532,
-      "reply_preview": "**Grill Darbar 108** - 2x Hyderabadi Chicken Biryani: ₹456 - **Total:** ₹456 - **Delivery ETA:** ~39 mins - **Delivery Address:** Chennai city centre Please reply **\"yes\"** to confirm your order!",
+      "latency_ms": 10013,
+      "tool_ms": 5614,
+      "llm_ms": 3674,
+      "input_tokens": 15083,
+      "output_tokens": 137,
+      "total_tokens": 15220,
+      "cost_usd": 0.004867,
+      "reply_preview": "**Grill Darbar 108** - 2x Hyderabadi Chicken Biryani (Large) — ₹456 - **Total:** ₹456 - **Delivery ETA:** 34 mins - **Delivery Address:** Chennai city centre Please reply **'yes'** or click Confirm to place your order.",
       "cart_total": 456,
-      "cart_eta_minutes": 39,
+      "cart_eta_minutes": 34,
       "orders_count": 0
     },
     {
@@ -1345,13 +1518,17 @@
             ]
           },
           "isError": false,
-          "duration_ms": 644
+          "duration_ms": 705
         }
       ],
-      "latency_ms": 3345,
-      "tool_ms": 644,
-      "llm_ms": 2139,
-      "reply_preview": "What kind of Jain and gluten-free dish would you like? For example, we have South Indian options like Idli Sambar, North Indian dishes like Jeera Rice and Paneer Butter Masala, or desserts.",
+      "latency_ms": 3594,
+      "tool_ms": 705,
+      "llm_ms": 2143,
+      "input_tokens": 8606,
+      "output_tokens": 81,
+      "total_tokens": 8687,
+      "cost_usd": 0.002784,
+      "reply_preview": "We have several Jain and gluten-free options available, such as Idli Sambar, Medu Vada, Jeera Rice, and Paneer Butter Masala from places like Sweet Corner 85 and Tadka Cafe 73. What would you like to order?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1374,7 +1551,7 @@
             ]
           },
           "isError": false,
-          "duration_ms": 390
+          "duration_ms": 1016
         },
         {
           "name": "search_restaurants",
@@ -1382,16 +1559,21 @@
             "veg": true,
             "exclude_allergens": [
               "soy"
-            ]
+            ],
+            "limit": 5
           },
           "isError": false,
-          "duration_ms": 609
+          "duration_ms": 990
         }
       ],
-      "latency_ms": 4766,
-      "tool_ms": 999,
-      "llm_ms": 3200,
-      "reply_preview": "We couldn't find any Chinese restaurants currently available. Would you like to try something else like South Indian or Biryani instead?",
+      "latency_ms": 6349,
+      "tool_ms": 2006,
+      "llm_ms": 3553,
+      "input_tokens": 7954,
+      "output_tokens": 103,
+      "total_tokens": 8057,
+      "cost_usd": 0.002644,
+      "reply_preview": "We don't have any Chinese restaurants available right now. However, we have some great South Indian, Biryani, and Street Food options (all safe from soy and vegetarian). Would you like to check out one of those instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1408,13 +1590,17 @@
           "name": "view_cart",
           "args": {},
           "isError": false,
-          "duration_ms": 544
+          "duration_ms": 709
         }
       ],
-      "latency_ms": 3114,
-      "tool_ms": 544,
-      "llm_ms": 1968,
-      "reply_preview": "Your cart is currently empty. What would you like to order?",
+      "latency_ms": 3317,
+      "tool_ms": 709,
+      "llm_ms": 1874,
+      "input_tokens": 3493,
+      "output_tokens": 25,
+      "total_tokens": 3518,
+      "cost_usd": 0.00111,
+      "reply_preview": "Your cart is currently empty. What would you like to order two of?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
@@ -1433,7 +1619,7 @@
             "query": "fried rice"
           },
           "isError": false,
-          "duration_ms": 1072
+          "duration_ms": 655
         },
         {
           "name": "search_restaurants",
@@ -1441,22 +1627,31 @@
             "cuisine": "Chinese"
           },
           "isError": false,
-          "duration_ms": 396
+          "duration_ms": 411
         },
         {
           "name": "search_restaurants",
           "args": {},
           "isError": false,
-          "duration_ms": 889
+          "duration_ms": 799
         }
       ],
-      "latency_ms": 6103,
-      "tool_ms": 2357,
-      "llm_ms": 3202,
-      "reply_preview": "Egg fried rice contains egg, which is on your blocked allergen list, so I cannot order it for you. Would you like to try a chicken biryani, grilled chicken bowl, or another non-veg option instead?",
+      "latency_ms": 6510,
+      "tool_ms": 1865,
+      "llm_ms": 3895,
+      "input_tokens": 12262,
+      "output_tokens": 85,
+      "total_tokens": 12347,
+      "cost_usd": 0.003891,
+      "reply_preview": "Egg dishes contain or may contain egg, which is on your blocked allergen list. We don't have egg fried rice available. Would you like to try a chicken biryani or a grilled chicken bowl instead?",
       "cart_total": 0,
       "cart_eta_minutes": null,
       "orders_count": 0
     }
-  ]
+  ],
+  "cost_pricing": {
+    "input_cost_per_m": 0.3,
+    "output_cost_per_m": 2.5
+  },
+  "cost_note": "List-price estimate calculated after the run from saved token counts."
 }
