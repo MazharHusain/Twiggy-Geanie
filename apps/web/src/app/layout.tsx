@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Bricolage_Grotesque, Figtree } from "next/font/google";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { AppHeader } from "@/components/AppHeader";
+import { AppShell } from "@/components/AppShell";
 import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/server/session";
 import "./globals.css";
 
@@ -34,8 +34,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={`${bricolage.variable} ${figtree.variable}`}>
       <body>
-        <AppHeader isLoggedIn={isLoggedIn} />
-        <main className="container">{children}</main>
+        <AppShell isLoggedIn={isLoggedIn}>{children}</AppShell>
       </body>
     </html>
   );

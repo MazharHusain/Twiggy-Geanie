@@ -1,41 +1,47 @@
 import { cookies } from "next/headers";
-import { HeroFoodArt } from "@/components/HeroFoodArt";
-import { HomeCravingForm } from "@/components/HomeCravingForm";
-import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/server/session";
+import { HomeCravingForm, type UserDietTheme } from "@/components/HomeCravingForm";
+import { SESSION_COOKIE_NAME, decodeSessionCookie, getApiUrl } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
+function isUserDietTheme(value: unknown): value is UserDietTheme {
+  return value === "veg" || value === "nonveg" || value === "jain" || value === "eggetarian";
+}
+
+async function getServerDiet(token: string): Promise<UserDietTheme | null> {
+  try {
+    const res = await fetch(`${getApiUrl()}/api/profile`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { diet?: unknown };
+    return isUserDietTheme(data.diet) ? data.diet : null;
+  } catch {
+    return null;
+  }
+}
+
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const isLoggedIn = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value) !== null;
+  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const isLoggedIn = session !== null;
+  const diet = session ? await getServerDiet(session.token) : null;
 
   return (
-    <>
-      <section className="hero-band">
-        <HeroFoodArt />
-        <div className="hero-inner">
-          <h1 className="hero-title">Good food that fits how&nbsp;you&nbsp;eat</h1>
-          <p className="hero-subtitle">
-            Tell us what you want for dinner, your budget, and anything you avoid. We only show dishes that fit, and nothing is ordered until you say yes.
-          </p>
-          <HomeCravingForm isLoggedIn={isLoggedIn} />
-        </div>
-      </section>
-
-      <div className="trust-strip">
-        <div className="trust-card">
-          <h2>Allergy-first filtering</h2>
-          <p>Dishes with your saved allergens stay out of search results and your cart.</p>
-        </div>
-        <div className="trust-card">
-          <h2>Budget stays clear</h2>
-          <p>See totals upfront, and get asked separately before going over budget or ₹2,000.</p>
-        </div>
-        <div className="trust-card">
-          <h2>You always confirm</h2>
-          <p>Review the receipt first. An order is placed only when you click confirm.</p>
-        </div>
+    <section className="hero-band">
+      <div className="hero-inner">
+        <h1 className="hero-title">Hungry? Just say it.</h1>
+        <p className="hero-subtitle">
+          We match your diet, avoid your allergens and ask before ordering.
+        </p>
+        <HomeCravingForm isLoggedIn={isLoggedIn} diet={diet} />
       </div>
-    </>
+      <p className="hero-trust-footer">
+        Allergens filtered · Budgets respected · Confirmed before ordering
+      </p>
+    </section>
   );
 }

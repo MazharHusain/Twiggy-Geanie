@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { hasPendingCraving } from "@/lib/pendingCraving";
+import { Logo } from "@/components/Logo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -39,6 +40,9 @@ export default function LoginPage() {
 
   return (
     <section className="card auth-card">
+      <div className="auth-logo">
+        <Logo variant="dark" size="lg" />
+      </div>
       <h1 className="page-title">Welcome back</h1>
       <p className="page-subtitle">Log in to manage your dietary profile and orders.</p>
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ALLERGENS, CITIES, DIETS } from "@/lib/constants";
 import { hasPendingCraving } from "@/lib/pendingCraving";
+import { Logo } from "@/components/Logo";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -65,6 +66,9 @@ export default function SignupPage() {
 
   return (
     <section className="card auth-card" style={{ maxWidth: 560 }}>
+      <div className="auth-logo">
+        <Logo variant="dark" size="lg" />
+      </div>
       <h1 className="page-title">Create your account</h1>
       <p className="page-subtitle">Set your diet, allergies, and default budget upfront for safe ordering.</p>
 

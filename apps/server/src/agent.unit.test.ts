@@ -42,6 +42,18 @@ function makeMockCaller(impl?: (name: string, args: Record<string, unknown>) => 
 }
 
 describe("Genie agent unit tests (mocked LLM)", () => {
+  it("restricts the system prompt strictly to food ordering and refuses off-topic requests", () => {
+    const prompt = buildSystemPrompt({
+      diet: "veg",
+      allergens: ["peanut"],
+      city: "Delhi",
+      default_budget: 500,
+    });
+    expect(prompt).toMatch(/Strict scope/i);
+    expect(prompt).toMatch(/off-topic/i);
+    expect(prompt).toMatch(/do NOT answer it and do NOT call any tools/i);
+  });
+
   it("never exposes place_order to the LLM", () => {
     const sessions = new AgentSessionStore();
     const caller = makeMockCaller();

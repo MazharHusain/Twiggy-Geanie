@@ -15,6 +15,7 @@ import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { extractDishCards, formatCartAddError, type ToolDishCard } from "@/lib/dishes";
 import { getFriendlyToolLabel } from "@/lib/markdown";
 import { consumePendingCraving } from "@/lib/pendingCraving";
+import { ACTIVE_CHAT_EVENT, getChatThread, upsertChatThread } from "@/lib/chatHistory";
 import { readSseStream } from "@/lib/sse";
 
 interface ChatMessage {
@@ -81,6 +82,7 @@ export default function ChatPage() {
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const orderStreamAbortRef = useRef<AbortController | null>(null);
   const pendingCravingConsumedRef = useRef(false);
+  const activeThreadIdRef = useRef<string>(makeId());
 
   const refreshCart = useCallback(async () => {
     try {
@@ -114,6 +116,46 @@ export default function ChatPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
+
+  // Persist completed messages into Recent chats for the left sidebar.
+  useEffect(() => {
+    const ready = messages.filter((m) => !m.streaming && m.text.trim().length > 0);
+    if (ready.length === 0) return;
+    upsertChatThread(
+      activeThreadIdRef.current,
+      ready.map((m) => ({ id: m.id, role: m.role, text: m.text })),
+    );
+  }, [messages]);
+
+  // Load a saved thread when selected from the left sidebar.
+  useEffect(() => {
+    function openSaved(threadId: string) {
+      const saved = getChatThread(threadId);
+      if (!saved) return;
+      activeThreadIdRef.current = saved.id;
+      setMessages(
+        saved.messages.map((m) => ({
+          id: m.id,
+          role: m.role,
+          text: m.text,
+          toolCalls: [],
+        })),
+      );
+      setPreview(null);
+      setChatError(null);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const threadParam = params.get("thread");
+    if (threadParam) openSaved(threadParam);
+
+    const onSelect = (e: Event) => {
+      const id = (e as CustomEvent<{ threadId?: string }>).detail?.threadId;
+      if (id) openSaved(id);
+    };
+    window.addEventListener(ACTIVE_CHAT_EVENT, onSelect);
+    return () => window.removeEventListener(ACTIVE_CHAT_EVENT, onSelect);
+  }, []);
 
   const startOrderStream = useCallback((orderId: string) => {
     orderStreamAbortRef.current?.abort();
@@ -468,6 +510,7 @@ export default function ChatPage() {
   async function handleResetChat() {
     setChatError(null);
     setPendingReplace(null);
+    activeThreadIdRef.current = makeId();
     await fetch("/api/chat/reset", { method: "POST" });
     setMessages([]);
     setPreview(null);
