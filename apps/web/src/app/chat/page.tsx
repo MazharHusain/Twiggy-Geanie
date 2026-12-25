@@ -12,7 +12,9 @@ import {
   type ToolTraceEntry,
 } from "@/lib/constants";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { extractDishCards, formatCartAddError, type ToolDishCard } from "@/lib/dishes";
 import { getFriendlyToolLabel } from "@/lib/markdown";
+import { consumePendingCraving } from "@/lib/pendingCraving";
 import { readSseStream } from "@/lib/sse";
 
 interface ChatMessage {
@@ -23,14 +25,34 @@ interface ChatMessage {
   streaming?: boolean;
 }
 
+interface PendingReplaceState {
+  dishId: string;
+  dishName: string;
+  message: string;
+}
+
 const STARTER_PROMPTS = [
   "Find me a spicy veg dish under 300",
-  "Something nice for dinner",
-  "I'm allergic to peanuts, suggest something safe",
+  "Get me a light Jain lunch",
+  "No peanuts, something safe for dinner",
 ];
 
 function makeId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function dietLabel(vegType: ToolDishCard["veg_type"]): string {
+  if (vegType === "veg") return "Vegetarian";
+  if (vegType === "egg") return "Contains egg";
+  return "Non-vegetarian";
+}
+
+function spiceLabel(level: number): string | null {
+  if (level <= 0) return null;
+  if (level === 1) return "Mild";
+  if (level === 2) return "Medium spice";
+  if (level === 3) return "Spicy";
+  return "Very spicy";
 }
 
 export default function ChatPage() {
@@ -44,7 +66,9 @@ export default function ChatPage() {
 
   const [cart, setCart] = useState<CartState | null>(null);
   const [cartBusyDish, setCartBusyDish] = useState<string | null>(null);
+  const [addingDishId, setAddingDishId] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
+  const [pendingReplace, setPendingReplace] = useState<PendingReplaceState | null>(null);
 
   const [preview, setPreview] = useState<PendingPreview | null>(null);
   const [highValueChecked, setHighValueChecked] = useState(false);
@@ -56,6 +80,7 @@ export default function ChatPage() {
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const orderStreamAbortRef = useRef<AbortController | null>(null);
+  const pendingCravingConsumedRef = useRef(false);
 
   const refreshCart = useCallback(async () => {
     try {
@@ -204,66 +229,122 @@ export default function ChatPage() {
     [refreshCart, startOrderStream],
   );
 
-  async function sendMessage(rawText: string) {
-    const text = rawText.trim();
-    if (!text || sending || confirming) return;
+  const sendMessage = useCallback(
+    async (rawText: string) => {
+      const text = rawText.trim();
+      if (!text || sending || confirming) return;
 
-    setChatError(null);
-    setCartError(null);
-    setInput("");
-    setSending(true);
+      setChatError(null);
+      setCartError(null);
+      setPendingReplace(null);
+      setInput("");
+      setSending(true);
 
-    const userMsg: ChatMessage = { id: makeId(), role: "user", text, toolCalls: [] };
-    const assistantId = makeId();
-    const assistantMsg: ChatMessage = {
-      id: assistantId,
-      role: "assistant",
-      text: "",
-      toolCalls: [],
-      streaming: true,
-    };
-    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+      const userMsg: ChatMessage = { id: makeId(), role: "user", text, toolCalls: [] };
+      const assistantId = makeId();
+      const assistantMsg: ChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        text: "",
+        toolCalls: [],
+        streaming: true,
+      };
+      setMessages((prev) => [...prev, userMsg, assistantMsg]);
 
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: text }),
-      });
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: text }),
+        });
 
-      if (res.status === 401) {
-        setUnauthenticated(true);
-        return;
+        if (res.status === 401) {
+          setUnauthenticated(true);
+          return;
+        }
+
+        if (!res.ok) {
+          const data = (await res.json().catch(() => null)) as {
+            error?: { code?: string; message?: string };
+          } | null;
+          const msg = data?.error?.message ?? "Failed to send message.";
+          setChatError({ code: data?.error?.code, message: msg });
+          setMessages((prev) => prev.filter((m) => m.id !== assistantId));
+          return;
+        }
+
+        await consumeAgentResponse(res, assistantId);
+      } catch {
+        setChatError({ message: "Network error while talking to Genie. Please try again." });
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === assistantId
+              ? { ...m, text: m.text || "Could not reach Genie.", streaming: false }
+              : m,
+          ),
+        );
+      } finally {
+        setSending(false);
       }
+    },
+    [sending, confirming, consumeAgentResponse],
+  );
 
-      if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as {
-          error?: { code?: string; message?: string };
-        } | null;
-        const msg = data?.error?.message ?? "Failed to send message.";
-        setChatError({ code: data?.error?.code, message: msg });
-        setMessages((prev) => prev.filter((m) => m.id !== assistantId));
-        return;
-      }
-
-      await consumeAgentResponse(res, assistantId);
-    } catch {
-      setChatError({ message: "Network error while talking to Genie. Please try again." });
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === assistantId
-            ? { ...m, text: m.text || "Could not reach Genie.", streaming: false }
-            : m,
-        ),
-      );
-    } finally {
-      setSending(false);
+  // Send a craving saved by clicking "Find food" on the home page exactly once.
+  useEffect(() => {
+    if (loading || unauthenticated || pendingCravingConsumedRef.current) return;
+    pendingCravingConsumedRef.current = true;
+    const pending = consumePendingCraving();
+    if (pending) {
+      void sendMessage(pending);
     }
-  }
+  }, [loading, unauthenticated, sendMessage]);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     void sendMessage(input);
+  }
+
+  async function handleAddDish(dishId: string, dishName: string, replaceCart = false) {
+    setCartError(null);
+    setPendingReplace(null);
+    setAddingDishId(dishId);
+    try {
+      const res = await fetch("/api/cart/items", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          dish_id: dishId,
+          quantity: 1,
+          ...(replaceCart ? { replace_cart: true } : {}),
+        }),
+      });
+      if (res.status === 401) {
+        setUnauthenticated(true);
+        return;
+      }
+      const data = (await res.json()) as CartState & {
+        error?: { code?: string; message?: string };
+      };
+      if (!res.ok) {
+        const friendly = formatCartAddError(data.error?.code, data.error?.message);
+        if (friendly.requiresReplace) {
+          setPendingReplace({ dishId, dishName, message: friendly.message });
+        } else {
+          setCartError(friendly.message);
+        }
+        return;
+      }
+      setCart(data);
+      // Adding an item invalidates any older order preview.
+      setPreview(null);
+      setHighValueChecked(false);
+      setOverBudgetChecked(false);
+    } catch {
+      setCartError("Couldn't reach the server to add that dish. Please try again.");
+    } finally {
+      setAddingDishId(null);
+    }
   }
 
   async function handleConfirmPreview() {
@@ -300,7 +381,10 @@ export default function ChatPage() {
         const data = (await res.json().catch(() => null)) as {
           error?: { code?: string; message?: string };
         } | null;
-        setChatError({ code: data?.error?.code, message: data?.error?.message ?? "Confirmation failed." });
+        setChatError({
+          code: data?.error?.code,
+          message: data?.error?.message ?? "Confirmation failed.",
+        });
         setMessages((prev) => prev.filter((m) => m.id !== assistantId));
         return;
       }
@@ -316,6 +400,7 @@ export default function ChatPage() {
 
   async function handleCartQuantity(dishId: string, nextQuantity: number) {
     setCartError(null);
+    setPendingReplace(null);
     setCartBusyDish(dishId);
     try {
       const res =
@@ -326,9 +411,12 @@ export default function ChatPage() {
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ quantity: nextQuantity }),
             });
-      const data = (await res.json()) as CartState & { error?: { message?: string } };
+      const data = (await res.json()) as CartState & {
+        error?: { code?: string; message?: string };
+      };
       if (!res.ok) {
-        setCartError(data.error?.message ?? "Could not update cart.");
+        const friendly = formatCartAddError(data.error?.code, data.error?.message);
+        setCartError(friendly.message);
         return;
       }
       setCart(data);
@@ -379,6 +467,7 @@ export default function ChatPage() {
 
   async function handleResetChat() {
     setChatError(null);
+    setPendingReplace(null);
     await fetch("/api/chat/reset", { method: "POST" });
     setMessages([]);
     setPreview(null);
@@ -405,14 +494,16 @@ export default function ChatPage() {
   if (unauthenticated) {
     return (
       <section className="card empty-state">
-        <h1 className="page-title">Sign in to chat with Genie</h1>
-        <p className="page-subtitle">Your diet, allergens, cart, and order confirmations are tied to your account.</p>
+        <h1 className="page-title">Sign in to order</h1>
+        <p className="page-subtitle">
+          Your diet, allergies, cart, and order receipts are saved to your account.
+        </p>
         <div className="hero-actions" style={{ justifyContent: "center" }}>
           <Link href="/login" className="btn btn-primary">
             Log in
           </Link>
           <Link href="/signup" className="btn btn-secondary">
-            Sign up
+            Create account
           </Link>
         </div>
       </section>
@@ -438,9 +529,11 @@ export default function ChatPage() {
       <div className="card chat-panel">
         <div className="chat-topbar">
           <div>
-            <strong style={{ fontSize: "1.02rem" }}>Genie Chat</strong>
+            <strong className="font-display" style={{ fontSize: "1.06rem", color: "var(--plum)" }}>
+              Order chat
+            </strong>
             <div className="muted" style={{ fontSize: "0.82rem" }}>
-              Your food ordering assistant · nothing is ordered without your confirmation
+              Nothing is ordered until you confirm the receipt
             </div>
           </div>
           <button
@@ -456,9 +549,9 @@ export default function ChatPage() {
         <div className="chat-messages">
           {messages.length === 0 ? (
             <div className="empty-state" style={{ margin: "auto 0" }}>
-              <h2 style={{ margin: "0 0 6px", fontSize: "1.15rem" }}>What would you like to eat?</h2>
-              <p className="muted" style={{ margin: "0 0 12px", fontSize: "0.9rem" }}>
-                Tell Genie a dish, cuisine, spice level, allergy, or budget.
+              <h2 style={{ margin: "0 0 6px", fontSize: "1.2rem" }}>What would you like to eat?</h2>
+              <p className="muted" style={{ margin: "0 0 12px", fontSize: "0.92rem" }}>
+                Ask for a dish, spice level, allergy, or budget.
               </p>
               <div className="chat-suggestions">
                 {STARTER_PROMPTS.map((prompt) => (
@@ -474,51 +567,105 @@ export default function ChatPage() {
               </div>
             </div>
           ) : (
-            messages.map((msg) => (
-              <div key={msg.id} className={`msg-row ${msg.role}`}>
-                {msg.toolCalls.length > 0 && (
-                  <div className="tool-steps">
-                    <ul className="tool-steps-list">
-                      {msg.toolCalls.map((tc, idx) => (
-                        <li
-                          key={`${tc.name}-${idx}`}
-                          className={`tool-step ${tc.isError ? "tool-step-err" : ""}`}
-                        >
-                          <span className="tool-step-dot" aria-hidden="true" />
-                          <span>{getFriendlyToolLabel(tc.name, tc.args, tc.isError)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <details className="tool-details">
-                      <summary>Technical details</summary>
-                      <div className="tool-trace-list">
+            messages.map((msg) => {
+              const dishCards = msg.role === "assistant" ? extractDishCards(msg.toolCalls) : [];
+              return (
+                <div key={msg.id} className={`msg-row ${msg.role}`}>
+                  {msg.toolCalls.length > 0 && (
+                    <div className="tool-steps">
+                      <ul className="tool-steps-list">
                         {msg.toolCalls.map((tc, idx) => (
-                          <div key={`raw-${tc.name}-${idx}`} className="tool-trace-item">
-                            <code>{tc.name}</code>
-                            {tc.isError && <span className="tool-trace-err">error</span>}
-                            <pre className="tool-trace-args">{JSON.stringify(tc.args)}</pre>
-                          </div>
+                          <li
+                            key={`${tc.name}-${idx}`}
+                            className={`tool-step ${tc.isError ? "tool-step-err" : ""}`}
+                          >
+                            <span className="tool-step-dot" aria-hidden="true" />
+                            <span>{getFriendlyToolLabel(tc.name, tc.args, tc.isError)}</span>
+                          </li>
                         ))}
-                      </div>
-                    </details>
-                  </div>
-                )}
+                      </ul>
+                      <details className="tool-details">
+                        <summary>Technical details</summary>
+                        <div className="tool-trace-list">
+                          {msg.toolCalls.map((tc, idx) => (
+                            <div key={`raw-${tc.name}-${idx}`} className="tool-trace-item">
+                              <span>{tc.name}</span>
+                              {tc.isError && <span className="tool-trace-err">error</span>}
+                              <pre className="tool-trace-args">{JSON.stringify(tc.args)}</pre>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
+                  )}
 
-                <div className="msg-bubble">
-                  {msg.text ? (
-                    msg.role === "assistant" ? (
-                      <SafeMarkdown text={msg.text} />
+                  <div className="msg-bubble">
+                    {msg.text ? (
+                      msg.role === "assistant" ? (
+                        <SafeMarkdown text={msg.text} />
+                      ) : (
+                        msg.text
+                      )
+                    ) : msg.streaming ? (
+                      <span className="typing-dot">Looking up options...</span>
                     ) : (
-                      msg.text
-                    )
-                  ) : msg.streaming ? (
-                    <span className="typing-dot">Thinking...</span>
-                  ) : (
-                    ""
+                      ""
+                    )}
+                  </div>
+
+                  {dishCards.length > 0 && (
+                    <div className="dish-grid" aria-label="Dishes from search results">
+                      {dishCards.map((dish) => {
+                        const spice = spiceLabel(dish.spice_level);
+                        const isAdding = addingDishId === dish.id;
+                        return (
+                          <article key={dish.id} className="dish-card">
+                            <div className="dish-card-head">
+                              <span
+                                className={`diet-mark ${dish.veg_type === "veg" ? "" : dish.veg_type}`}
+                                title={dietLabel(dish.veg_type)}
+                                aria-label={dietLabel(dish.veg_type)}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <div className="dish-card-title">{dish.name}</div>
+                                {(dish.restaurant_name || dish.cuisine) && (
+                                  <div className="dish-card-sub">
+                                    {dish.restaurant_name}
+                                    {dish.restaurant_name && dish.cuisine ? " · " : ""}
+                                    {dish.cuisine}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="dish-card-tags">
+                              {dish.jain_friendly && <span className="mini-tag">Jain</span>}
+                              {spice && <span className="mini-tag">{spice}</span>}
+                              <span className="mini-tag tabular">{dish.eta_minutes} mins</span>
+                              {dish.rating > 0 && (
+                                <span className="mini-tag tabular">{dish.rating.toFixed(1)} rating</span>
+                              )}
+                            </div>
+
+                            <div className="dish-card-foot">
+                              <span className="dish-price">₹{dish.price}</span>
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-sm"
+                                disabled={isAdding || Boolean(addingDishId)}
+                                onClick={() => void handleAddDish(dish.id, dish.name)}
+                              >
+                                {isAdding ? "Adding..." : "Add"}
+                              </button>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
                   )}
                 </div>
-              </div>
-            ))
+              );
+            })
           )}
           <div ref={bottomRef} />
         </div>
@@ -529,7 +676,7 @@ export default function ChatPage() {
             role="alert"
             style={{ margin: "0 14px 10px" }}
           >
-            {chatError.code === "RATE_LIMITED" ? "Rate limit reached: " : ""}
+            {chatError.code === "RATE_LIMITED" ? "Too many requests right now: " : ""}
             {chatError.message}
           </div>
         )}
@@ -538,13 +685,17 @@ export default function ChatPage() {
           <input
             type="text"
             className="input"
-            placeholder="Ask Genie for food, edits, allergies, or preview..."
+            placeholder="Ask for a dish, edit your cart, or mention an allergy..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={sending || confirming}
-            aria-label="Message Genie"
+            aria-label="Message"
           />
-          <button type="submit" className="btn btn-primary" disabled={sending || confirming || !input.trim()}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={sending || confirming || !input.trim()}
+          >
             {sending ? "..." : "Send"}
           </button>
         </form>
@@ -612,22 +763,25 @@ export default function ChatPage() {
         )}
 
         {preview && (
-          <section className="card" style={{ borderColor: "var(--accent)" }}>
-            <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>Confirm your order</h2>
-            <p className="muted" style={{ margin: "0 0 12px", fontSize: "0.86rem" }}>
-              Review the details below before placing. Nothing is charged until you confirm.
-            </p>
+          <section className="receipt-card" aria-label="Order receipt preview">
+            <div className="receipt-head">
+              <div>
+                <h2>Confirm your order</h2>
+                <div className="receipt-sub">Review your receipt before placing</div>
+              </div>
+              <span className="badge-note">Pending</span>
+            </div>
 
-            <div className="summary-row">
+            <div className="receipt-total" style={{ borderTop: "none", marginTop: 0 }}>
               <span>Total</span>
-              <strong>₹{preview.total}</strong>
+              <span className="tabular">₹{preview.total}</span>
             </div>
-            <div className="summary-row">
-              <span>ETA</span>
-              <span>{preview.eta_minutes} mins</span>
+            <div className="receipt-meta">
+              <span>Estimated delivery</span>
+              <span className="tabular">{preview.eta_minutes} mins</span>
             </div>
-            <div className="summary-row" style={{ alignItems: "flex-start", gap: 12 }}>
-              <span>Address</span>
+            <div className="receipt-meta">
+              <span>Deliver to</span>
               <span style={{ textAlign: "right" }}>{preview.address || "City centre"}</span>
             </div>
 
@@ -639,7 +793,7 @@ export default function ChatPage() {
                   onChange={(e) => setHighValueChecked(e.target.checked)}
                 />
                 <span>
-                  Yes, I&apos;m happy to place this order of <strong>₹{preview.total}</strong> (above ₹2,000).
+                  Yes, I want to place this order of <strong>₹{preview.total}</strong> (above ₹2,000).
                 </span>
               </label>
             )}
@@ -652,7 +806,7 @@ export default function ChatPage() {
                   onChange={(e) => setOverBudgetChecked(e.target.checked)}
                 />
                 <span>
-                  Yes, I&apos;m happy to go over my usual budget for this order (<strong>₹{preview.total}</strong>).
+                  Yes, I&apos;m okay going over my usual budget (<strong>₹{preview.total}</strong>).
                 </span>
               </label>
             )}
@@ -679,9 +833,16 @@ export default function ChatPage() {
           </section>
         )}
 
-        <section className="card">
-          <div className="order-header" style={{ marginBottom: 8 }}>
-            <h2 style={{ margin: 0, fontSize: "1.05rem" }}>Live cart</h2>
+        <section className="receipt-card" aria-label="Your cart receipt">
+          <div className="receipt-head">
+            <div>
+              <h2>Your cart</h2>
+              <div className="receipt-sub">
+                {cart?.restaurant
+                  ? `${cart.restaurant.name} · ${cart.restaurant.cuisine}`
+                  : "Items you add appear here"}
+              </div>
+            </div>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -692,42 +853,61 @@ export default function ChatPage() {
           </div>
 
           {cartError && (
-            <div className="alert alert-error" role="alert" style={{ marginBottom: 10 }}>
+            <div className="alert alert-error" role="alert" style={{ marginTop: 10 }}>
               {cartError}
             </div>
           )}
 
+          {pendingReplace && (
+            <div className="replace-confirm" role="alert">
+              <div>{pendingReplace.message}</div>
+              <div className="replace-confirm-actions">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  disabled={Boolean(addingDishId)}
+                  onClick={() =>
+                    void handleAddDish(pendingReplace.dishId, pendingReplace.dishName, true)
+                  }
+                >
+                  Replace cart
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setPendingReplace(null)}
+                >
+                  Keep current cart
+                </button>
+              </div>
+            </div>
+          )}
+
           {cart && (cart.extra_allergens.length > 0 || cart.max_total !== null) && (
-            <div className="chip-group" style={{ marginBottom: 10 }}>
+            <div className="chip-group" style={{ marginTop: 10 }}>
               {cart.extra_allergens.map((a) => (
-                <span key={a} className="badge-warn">
+                <span key={a} className="badge-note">
                   No {a}
                 </span>
               ))}
               {cart.max_total !== null && (
-                <span className="badge-warn">Max ₹{cart.max_total}</span>
+                <span className="badge-note tabular">Max ₹{cart.max_total}</span>
               )}
             </div>
           )}
 
           {!cart || cart.items.length === 0 ? (
-            <p className="muted" style={{ margin: "12px 0 0", fontSize: "0.9rem" }}>
-              Your cart is empty. Ask Genie to search safe dishes and add one.
+            <p className="muted" style={{ margin: "14px 0 0", fontSize: "0.9rem" }}>
+              Your cart is empty. Search for a dish and tap Add.
             </p>
           ) : (
             <>
-              {cart.restaurant && (
-                <div className="order-meta" style={{ marginBottom: 8 }}>
-                  <strong>{cart.restaurant.name}</strong> · {cart.restaurant.cuisine}
-                </div>
-              )}
-
-              <div>
+              <div className="receipt-items">
                 {cart.items.map((item) => (
-                  <div key={item.dish_id} className="cart-item">
+                  <div key={item.dish_id} className="receipt-row">
                     <div style={{ minWidth: 0 }}>
                       <div style={{ fontWeight: 600, fontSize: "0.92rem" }}>{item.name}</div>
-                      <div className="muted" style={{ fontSize: "0.82rem" }}>
+                      <div className="muted tabular" style={{ fontSize: "0.82rem" }}>
                         ₹{item.price} × {item.quantity} = ₹{item.line_total}
                       </div>
                     </div>
@@ -741,7 +921,7 @@ export default function ChatPage() {
                       >
                         −
                       </button>
-                      <span style={{ minWidth: 18, textAlign: "center", fontSize: "0.9rem" }}>
+                      <span className="tabular" style={{ minWidth: 18, textAlign: "center", fontSize: "0.9rem" }}>
                         {item.quantity}
                       </span>
                       <button
@@ -758,14 +938,14 @@ export default function ChatPage() {
                 ))}
               </div>
 
-              <div className="summary-row" style={{ paddingTop: 10, borderTop: "1px solid var(--border)" }}>
-                <strong>Total</strong>
-                <strong>₹{cart.total}</strong>
+              <div className="receipt-total">
+                <span>Total</span>
+                <span className="tabular">₹{cart.total}</span>
               </div>
               {cart.eta_minutes !== null && (
-                <div className="summary-row">
-                  <span className="muted">Estimated ETA</span>
-                  <span>{cart.eta_minutes} mins</span>
+                <div className="receipt-meta">
+                  <span>Estimated delivery</span>
+                  <span className="tabular">{cart.eta_minutes} mins</span>
                 </div>
               )}
 

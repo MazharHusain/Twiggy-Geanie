@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { hasPendingCraving } from "@/lib/pendingCraving";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +28,7 @@ export default function LoginPage() {
         setError(data.error?.message ?? "Invalid email or password.");
         return;
       }
-      router.push("/profile");
+      router.push(hasPendingCraving() ? "/chat" : "/profile");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

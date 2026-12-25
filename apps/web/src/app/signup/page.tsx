@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ALLERGENS, CITIES, DIETS } from "@/lib/constants";
+import { hasPendingCraving } from "@/lib/pendingCraving";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -53,7 +54,7 @@ export default function SignupPage() {
         setError(data.error?.message ?? "Could not create account.");
         return;
       }
-      router.push("/profile");
+      router.push(hasPendingCraving() ? "/chat" : "/profile");
       router.refresh();
     } catch {
       setError("Network error. Please try again.");

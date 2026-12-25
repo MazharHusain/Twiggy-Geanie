@@ -24,7 +24,7 @@ export function AppHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
     <header className="site-header">
       <div className="header-inner">
         <Link href="/" className="brand">
-          <span className="brand-dot" aria-hidden="true">
+          <span className="brand-mark" aria-hidden="true">
             T
           </span>
           <span>Twiggy Genie</span>

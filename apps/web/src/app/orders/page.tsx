@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { STATUS_LABELS, type OrderDetail, type OrderSummary } from "@/lib/constants";
+import {
+  STATUS_LABELS,
+  STATUS_SEQUENCE,
+  type OrderDetail,
+  type OrderSummary,
+} from "@/lib/constants";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", {
@@ -76,7 +81,11 @@ export default function OrdersPage() {
       const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
         method: "POST",
       });
-      const data = (await res.json()) as { status?: string; timeline?: { status: string; at: string }[]; error?: { message?: string } };
+      const data = (await res.json()) as {
+        status?: string;
+        timeline?: { status: string; at: string }[];
+        error?: { message?: string };
+      };
       if (!res.ok) {
         setError(data.error?.message ?? "Could not cancel order.");
         return;
@@ -123,7 +132,7 @@ export default function OrdersPage() {
             Log in
           </Link>
           <Link href="/signup" className="btn btn-secondary">
-            Sign up
+            Create account
           </Link>
         </div>
       </section>
@@ -136,7 +145,7 @@ export default function OrdersPage() {
         <div>
           <h1 className="page-title">Orders</h1>
           <p className="page-subtitle" style={{ marginBottom: 0 }}>
-            Track live progress or cancel orders while placed or accepted.
+            Follow your order progress or cancel while it is placed or accepted.
           </p>
         </div>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadOrders()}>
@@ -154,10 +163,10 @@ export default function OrdersPage() {
         <div className="card empty-state">
           <h2 style={{ margin: "0 0 8px", fontSize: "1.15rem" }}>No orders yet</h2>
           <p className="muted" style={{ margin: "0 0 16px" }}>
-            Once you place an order with Genie, it will appear here.
+            When you confirm an order, it will show up here with a live timeline.
           </p>
-          <Link href="/profile" className="btn btn-secondary">
-            Check your profile
+          <Link href="/chat" className="btn btn-primary">
+            Find food
           </Link>
         </div>
       ) : (
@@ -166,12 +175,17 @@ export default function OrdersPage() {
             const canCancel = order.status === "PLACED" || order.status === "ACCEPTED";
             const isExpanded = expandedId === order.order_id;
             const detail = details[order.order_id];
+            const stepIndex = STATUS_SEQUENCE.indexOf(
+              order.status as (typeof STATUS_SEQUENCE)[number],
+            );
 
             return (
               <article key={order.order_id} className="card">
                 <div className="order-header">
                   <div>
-                    <strong style={{ fontSize: "1.05rem" }}>{order.restaurant_name}</strong>
+                    <strong className="font-display" style={{ fontSize: "1.1rem", color: "var(--plum)" }}>
+                      {order.restaurant_name}
+                    </strong>
                     <div className="order-meta">
                       ₹{order.total} · ETA {order.eta_minutes} mins · {formatDate(order.created_at)}
                     </div>
@@ -182,13 +196,31 @@ export default function OrdersPage() {
                   </span>
                 </div>
 
+                {order.status !== "CANCELLED" && (
+                  <div className="order-track" aria-label="Order progress">
+                    {STATUS_SEQUENCE.map((step, idx) => {
+                      const isDone = stepIndex > idx || order.status === "DELIVERED";
+                      const isCurrent = stepIndex === idx && order.status !== "DELIVERED";
+                      return (
+                        <div
+                          key={step}
+                          className={`track-step ${isDone ? "done" : ""} ${isCurrent ? "current" : ""}`}
+                        >
+                          <span className="track-bar" aria-hidden="true" />
+                          <span>{STATUS_LABELS[step] ?? step}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
                 <div className="order-actions">
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => void toggleDetail(order.order_id)}
                   >
-                    {isExpanded ? "Hide details" : "View timeline"}
+                    {isExpanded ? "Hide receipt" : "View receipt & times"}
                   </button>
                   {canCancel && (
                     <button
@@ -203,30 +235,43 @@ export default function OrdersPage() {
                 </div>
 
                 {isExpanded && (
-                  <div>
+                  <div style={{ marginTop: 14 }}>
                     {loadingDetailId === order.order_id && !detail ? (
-                      <div className="skeleton" style={{ marginTop: 14, width: "60%" }} />
+                      <div className="skeleton" style={{ width: "60%" }} />
                     ) : detail ? (
-                      <>
-                        <ul className="timeline">
+                      <div className="receipt-card" style={{ boxShadow: "none" }}>
+                        <div className="receipt-head">
+                          <div>
+                            <h2>Order receipt</h2>
+                            <div className="receipt-sub">{order.restaurant_name}</div>
+                          </div>
+                          <span className="tabular" style={{ fontWeight: 700, color: "var(--plum)" }}>
+                            ₹{order.total}
+                          </span>
+                        </div>
+                        <div className="receipt-items">
                           {detail.items.map((item) => (
-                            <li key={item.dish_id} className="timeline-item">
+                            <div key={item.dish_id} className="receipt-row">
                               <span>
                                 {item.name} × {item.quantity}
                               </span>
-                              <span>₹{item.price * item.quantity}</span>
-                            </li>
+                              <span className="tabular">₹{item.price * item.quantity}</span>
+                            </div>
                           ))}
-                        </ul>
+                        </div>
+                        <div className="receipt-total">
+                          <span>Total</span>
+                          <span className="tabular">₹{order.total}</span>
+                        </div>
                         <ul className="timeline">
                           {detail.timeline.map((step) => (
                             <li key={step.status} className="timeline-item">
                               <strong>{STATUS_LABELS[step.status] ?? step.status}</strong>
-                              <span className="muted">{formatDate(step.at)}</span>
+                              <span className="muted tabular">{formatDate(step.at)}</span>
                             </li>
                           ))}
                         </ul>
-                      </>
+                      </div>
                     ) : null}
                   </div>
                 )}
