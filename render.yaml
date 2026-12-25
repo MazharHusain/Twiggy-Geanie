@@ -1,3 +1,5 @@
+# UNUSED: API and MCP server are hosted on Railway (see docs/DEPLOYMENT.md).
+# Kept only for reference; do not deploy this Blueprint.
 services:
   - type: web
     name: twiggy-genie-api
