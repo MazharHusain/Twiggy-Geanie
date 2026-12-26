@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { Logo } from "@/components/Logo";
 
 export function AppHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
   const pathname = usePathname();
@@ -23,12 +24,7 @@ export function AppHeader({ isLoggedIn }: { isLoggedIn: boolean }) {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link href="/" className="brand">
-          <span className="brand-dot" aria-hidden="true">
-            T
-          </span>
-          <span>Twiggy Genie</span>
-        </Link>
+        <Logo variant="light" size="md" />
 
         <nav className="nav-links" aria-label="Primary navigation">
           {isLoggedIn ? (
