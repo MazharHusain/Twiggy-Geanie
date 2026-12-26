@@ -113,6 +113,42 @@ describe("dish card extractor", () => {
     expect(cards[1]?.jain_friendly).toBe(true);
   });
 
+  it("caps search_restaurants cards per restaurant and skips duplicate dish names within the same restaurant", () => {
+    const calls: ToolTraceEntry[] = [
+      {
+        name: "search_restaurants",
+        args: { veg: true },
+        isError: false,
+        result: {
+          restaurants: [
+            {
+              id: "R021",
+              name: "Dosa Cafe 21",
+              cuisine: "Street Food",
+              matching_dishes: [
+                { id: "D1", restaurant_id: "R021", name: "Pani Puri (Combo)", veg_type: "veg", price: 92, eta_minutes: 22 },
+                { id: "D2", restaurant_id: "R021", name: "Pani Puri (Combo)", veg_type: "veg", price: 92, eta_minutes: 27 }, // duplicate name
+                { id: "D3", restaurant_id: "R021", name: "Pani Puri (Regular)", veg_type: "veg", price: 92, eta_minutes: 32 },
+                { id: "D4", restaurant_id: "R021", name: "Bhel Puri", veg_type: "veg", price: 85, eta_minutes: 24 }, // over cap (2)
+              ],
+            },
+            {
+              id: "R009",
+              name: "Dragon Express 9",
+              cuisine: "North Indian",
+              matching_dishes: [
+                { id: "D5", restaurant_id: "R009", name: "Jeera Rice", veg_type: "veg", price: 210, eta_minutes: 28 },
+              ],
+            },
+          ],
+        },
+      },
+    ];
+
+    const cards = extractDishCards(calls);
+    expect(cards.map((c) => c.id)).toEqual(["D1", "D3", "D5"]);
+  });
+
   it("maps cart error codes to simple human messages and marks only MIXED_RESTAURANT for replace confirmation", () => {
     expect(formatCartAddError("ALLERGEN_BLOCKED").requiresReplace).toBe(false);
     expect(formatCartAddError("ALLERGEN_BLOCKED").message).toMatch(/avoid/i);

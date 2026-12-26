@@ -58,10 +58,18 @@ function toDishCard(
 
 /**
  * Builds dish cards strictly from real search_restaurants and get_menu tool results.
- * Never invents names, prices, ratings, or ETAs. Deduplicates by dish id.
+ * Never invents names, prices, ratings, or ETAs.
+ * Deduplicates by dish id, skips duplicate dish names within the same restaurant,
+ * and limits search_restaurants cards to at most 2 dishes per restaurant for better variety.
  */
-export function extractDishCards(toolCalls: readonly ToolTraceEntry[], maxCards = 6): ToolDishCard[] {
-  const seen = new Set<string>();
+export function extractDishCards(
+  toolCalls: readonly ToolTraceEntry[],
+  maxCards = 6,
+  maxPerSearchRestaurant = 2,
+): ToolDishCard[] {
+  const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  const searchCounts = new Map<string, number>();
   const cards: ToolDishCard[] = [];
 
   for (const call of toolCalls) {
@@ -75,8 +83,15 @@ export function extractDishCards(toolCalls: readonly ToolTraceEntry[], maxCards 
         for (const d of r.matching_dishes) {
           if (!isObject(d)) continue;
           const card = toDishCard(d, rName, cuisine);
-          if (!card || seen.has(card.id)) continue;
-          seen.add(card.id);
+          if (!card || seenIds.has(card.id)) continue;
+          const nameKey = `${card.restaurant_id}:${card.name.trim().toLowerCase()}`;
+          if (seenNames.has(nameKey)) continue;
+          const currentCount = searchCounts.get(card.restaurant_id) ?? 0;
+          if (currentCount >= maxPerSearchRestaurant) continue;
+
+          seenIds.add(card.id);
+          seenNames.add(nameKey);
+          searchCounts.set(card.restaurant_id, currentCount + 1);
           cards.push(card);
           if (cards.length >= maxCards) return cards;
         }
@@ -90,8 +105,12 @@ export function extractDishCards(toolCalls: readonly ToolTraceEntry[], maxCards 
       for (const d of call.result.dishes) {
         if (!isObject(d)) continue;
         const card = toDishCard(d, rName, cuisine);
-        if (!card || seen.has(card.id)) continue;
-        seen.add(card.id);
+        if (!card || seenIds.has(card.id)) continue;
+        const nameKey = `${card.restaurant_id}:${card.name.trim().toLowerCase()}`;
+        if (seenNames.has(nameKey)) continue;
+
+        seenIds.add(card.id);
+        seenNames.add(nameKey);
         cards.push(card);
         if (cards.length >= maxCards) return cards;
       }

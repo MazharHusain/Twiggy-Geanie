@@ -181,7 +181,7 @@ export function formatLlmError(err: unknown): { code: string; message: string } 
   if (name === "AbortError" || name === "TimeoutError") {
     return {
       code: "VALIDATION",
-      message: "The AI assistant timed out. Please try again.",
+      message: "Network issue — please check your internet connection and try again. No order was placed.",
     };
   }
   const status =
@@ -657,7 +657,7 @@ export async function runAgentTurn(options: RunAgentTurnOptions): Promise<void> 
       if (!fullText.trim()) {
         const isAbort = controller.signal.aborted;
         const fallback = isAbort
-          ? "Sorry, I timed out while processing your request. Please try again—I have not placed any order."
+          ? "Network issue — please check your internet connection and try again. No order was placed."
           : finishReason === "tool-calls" || trace.length >= MAX_TOOL_STEPS
             ? "I hit the step limit before finishing a reply. Please try a simpler or more specific request—I have not placed any order."
             : "Sorry, I could not generate a complete reply. Please try again—I have not placed any order.";

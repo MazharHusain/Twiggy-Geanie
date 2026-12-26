@@ -12,6 +12,7 @@ import {
   type ToolTraceEntry,
 } from "@/lib/constants";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
+import { MushroomMascot, type MascotMood } from "@/components/MushroomMascot";
 import { extractDishCards, formatCartAddError, type ToolDishCard } from "@/lib/dishes";
 import { getFriendlyToolLabel } from "@/lib/markdown";
 import { consumePendingCraving } from "@/lib/pendingCraving";
@@ -56,6 +57,44 @@ function spiceLabel(level: number): string | null {
   return "Very spicy";
 }
 
+function ShoppingCartIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="17" cy="20" r="1.5" />
+      <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6" />
+    </svg>
+  );
+}
+
+function getWorkingMascotState(toolCalls: ToolTraceEntry[]): {
+  mood: MascotMood;
+  label: string;
+} {
+  const latest = toolCalls[toolCalls.length - 1];
+  if (!latest) return { mood: "thinking", label: "Thinking..." };
+  if (latest.name === "search_restaurants" || latest.name === "get_menu") {
+    return { mood: "searching", label: "Checking safe dishes..." };
+  }
+  if (latest.name === "add_to_cart" || latest.name === "update_cart" || latest.name === "view_cart") {
+    return { mood: "cart", label: "Updating your cart..." };
+  }
+  if (latest.name === "preview_order") {
+    return { mood: "cart", label: "Preparing your receipt..." };
+  }
+  return { mood: "thinking", label: "Preparing your reply..." };
+}
+
 export default function ChatPage() {
   const [loading, setLoading] = useState(true);
   const [unauthenticated, setUnauthenticated] = useState(false);
@@ -66,6 +105,7 @@ export default function ChatPage() {
   const [chatError, setChatError] = useState<{ code?: string; message: string } | null>(null);
 
   const [cart, setCart] = useState<CartState | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
   const [cartBusyDish, setCartBusyDish] = useState<string | null>(null);
   const [addingDishId, setAddingDishId] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
@@ -378,6 +418,7 @@ export default function ChatPage() {
         return;
       }
       setCart(data);
+      setCartOpen(true);
       // Adding an item invalidates any older order preview.
       setPreview(null);
       setHighValueChecked(false);
@@ -567,8 +608,14 @@ export default function ChatPage() {
     ? STATUS_SEQUENCE.indexOf(activeOrder.status as (typeof STATUS_SEQUENCE)[number])
     : -1;
 
+  const cartItemCount = cart
+    ? cart.items.reduce((sum, item) => sum + item.quantity, 0)
+    : 0;
+  const showSidePanel =
+    cartOpen || Boolean(preview) || Boolean(activeOrder) || Boolean(cartError) || Boolean(pendingReplace);
+
   return (
-    <section className="chat-shell">
+    <section className={`chat-shell ${showSidePanel ? "" : "chat-solo"}`}>
       <div className="card chat-panel">
         <div className="chat-topbar">
           <div>
@@ -579,19 +626,38 @@ export default function ChatPage() {
               Nothing is ordered until you confirm the receipt
             </div>
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => void handleResetChat()}
-            disabled={sending || confirming}
-          >
-            New chat
-          </button>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button
+              type="button"
+              className={`cart-toggle-btn ${showSidePanel ? "active" : ""}`}
+              aria-expanded={showSidePanel}
+              aria-label={
+                cartItemCount > 0
+                  ? `Open cart, ${cartItemCount} items, ₹${cart?.total ?? 0}`
+                  : "Open cart"
+              }
+              onClick={() => setCartOpen((prev) => !prev)}
+            >
+              <ShoppingCartIcon />
+              {cartItemCount > 0 && <span className="cart-badge tabular">{cartItemCount}</span>}
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => void handleResetChat()}
+              disabled={sending || confirming}
+            >
+              New chat
+            </button>
+          </div>
         </div>
 
         <div className="chat-messages">
           {messages.length === 0 ? (
             <div className="empty-state" style={{ margin: "auto 0" }}>
+              <div style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+                <MushroomMascot mood="idle" size={76} />
+              </div>
               <h2 style={{ margin: "0 0 6px", fontSize: "1.2rem" }}>What would you like to eat?</h2>
               <p className="muted" style={{ margin: "0 0 12px", fontSize: "0.92rem" }}>
                 Ask for a dish, spice level, allergy, or budget.
@@ -617,28 +683,20 @@ export default function ChatPage() {
                   {msg.toolCalls.length > 0 && (
                     <div className="tool-steps">
                       <ul className="tool-steps-list">
-                        {msg.toolCalls.map((tc, idx) => (
-                          <li
-                            key={`${tc.name}-${idx}`}
-                            className={`tool-step ${tc.isError ? "tool-step-err" : ""}`}
-                          >
-                            <span className="tool-step-dot" aria-hidden="true" />
-                            <span>{getFriendlyToolLabel(tc.name, tc.args, tc.isError)}</span>
-                          </li>
-                        ))}
+                        {msg.toolCalls.map((tc, idx) => {
+                          const isActiveStep =
+                            Boolean(msg.streaming) && idx === msg.toolCalls.length - 1 && tc.result === undefined;
+                          return (
+                            <li
+                              key={`${tc.name}-${idx}`}
+                              className={`tool-step ${tc.isError ? "tool-step-err" : ""} ${isActiveStep ? "tool-step-active" : ""}`}
+                            >
+                              <span className="tool-step-dot" aria-hidden="true" />
+                              <span>{getFriendlyToolLabel(tc.name, tc.args, tc.isError)}</span>
+                            </li>
+                          );
+                        })}
                       </ul>
-                      <details className="tool-details">
-                        <summary>Technical details</summary>
-                        <div className="tool-trace-list">
-                          {msg.toolCalls.map((tc, idx) => (
-                            <div key={`raw-${tc.name}-${idx}`} className="tool-trace-item">
-                              <span>{tc.name}</span>
-                              {tc.isError && <span className="tool-trace-err">error</span>}
-                              <pre className="tool-trace-args">{JSON.stringify(tc.args)}</pre>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
                     </div>
                   )}
 
@@ -650,7 +708,15 @@ export default function ChatPage() {
                         msg.text
                       )
                     ) : msg.streaming ? (
-                      <span className="typing-dot">Looking up options...</span>
+                      (() => {
+                        const state = getWorkingMascotState(msg.toolCalls);
+                        return (
+                          <span className="working-indicator" role="status" aria-live="polite">
+                            <MushroomMascot mood={state.mood} size={44} />
+                            <span className="working-text">{state.label}</span>
+                          </span>
+                        );
+                      })()
                     ) : (
                       ""
                     )}
@@ -713,7 +779,8 @@ export default function ChatPage() {
           <div ref={bottomRef} />
         </div>
 
-        {chatError && (
+        {chatError &&
+          !messages.some((m) => m.role === "assistant" && m.text.trim() === chatError.message.trim()) && (
           <div
             className={`alert ${chatError.code === "RATE_LIMITED" ? "alert-warn" : "alert-error"}`}
             role="alert"
@@ -744,7 +811,27 @@ export default function ChatPage() {
         </form>
       </div>
 
-      <aside className="side-stack">
+      {showSidePanel && (
+        <>
+          <div
+            className="cart-drawer-backdrop"
+            aria-hidden="true"
+            onClick={() => setCartOpen(false)}
+          />
+          <aside className="side-stack cart-drawer" aria-label="Cart and order details">
+            <div className="cart-drawer-head">
+              <strong className="font-display" style={{ color: "var(--plum)" }}>
+                Cart &amp; Order
+              </strong>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close cart drawer"
+                onClick={() => setCartOpen(false)}
+              >
+                ×
+              </button>
+            </div>
         {activeOrder && (
           <section className="card" aria-live="polite">
             <div className="order-header">
@@ -997,10 +1084,27 @@ export default function ChatPage() {
                   {w}
                 </div>
               ))}
+
+              {!preview && (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  style={{ width: "100%", marginTop: 14 }}
+                  disabled={sending || confirming}
+                  onClick={() => {
+                    setCartOpen(false);
+                    void sendMessage("preview order");
+                  }}
+                >
+                  Review &amp; confirm
+                </button>
+              )}
             </>
           )}
         </section>
-      </aside>
+          </aside>
+        </>
+      )}
     </section>
   );
 }
